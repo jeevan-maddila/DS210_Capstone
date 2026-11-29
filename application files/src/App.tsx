@@ -14,7 +14,8 @@ import { portalForRole, publicCheckInEvent } from './lib/access';
 
 const MainApp: React.FC = () => {
   const { user, role, loading, isSuperAdmin, pendingInvitationToken,
-    invitationStatus, invitationError, retryInvitation } = useAuth();
+    invitationStatus, invitationError, retryInvitation, acceptedInvitationEventId } = useAuth();
+  const [uploadWorkspace, setUploadWorkspace] = useState(false);
   const [location, setLocation] = useState(() => window.location.href);
   const [adminEventId, setAdminEventId] = useState<string | null>(null);
   const [creatingEvent, setCreatingEvent] = useState(false);
@@ -23,7 +24,7 @@ const MainApp: React.FC = () => {
   const url = new URL(location);
   const galleryToken = url.searchParams.get('gallery');
   const checkInEventId = publicCheckInEvent(url);
-  const portal = portalForRole(role, isSuperAdmin);
+  const portal = uploadWorkspace && user ? 'photographer' : portalForRole(role, isSuperAdmin);
 
   useEffect(() => {
     const handlePopState = () => setLocation(window.location.href);
@@ -35,7 +36,12 @@ const MainApp: React.FC = () => {
     setAdminEventId(null);
     setCreatingEvent(false);
     setPreviewEventId(null);
+    setUploadWorkspace(false);
   }, [user?.uid, role]);
+
+  useEffect(() => {
+    if (acceptedInvitationEventId && user) setUploadWorkspace(true);
+  }, [acceptedInvitationEventId, user?.uid]);
 
   useEffect(() => {
     if (!loading && pendingInvitationToken && !user) setShowAuthModal(true);
@@ -58,7 +64,8 @@ const MainApp: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-      <Navigation currentSurface={user ? portal : undefined} />
+      <Navigation currentSurface={user ? portal : undefined}
+        onToggleUploadWorkspace={user && (isSuperAdmin || role === 'event_manager') ? () => setUploadWorkspace(current => !current) : undefined} />
       {user && invitationStatus === 'error' && <div className="p-4 bg-rose-50 text-rose-900 text-sm">
         {invitationError || 'Invitation could not be accepted.'}
         <button onClick={retryInvitation} className="ml-3 underline">Try again</button>
@@ -77,7 +84,7 @@ const MainApp: React.FC = () => {
           onCreateEvent={() => setCreatingEvent(true)}
           onOpenEventManager={setAdminEventId} onOpenCheckInKiosk={openPreview} /></ErrorBoundary>
       ) : portal === 'photographer' ? (
-        <ErrorBoundary fallbackTitle="Photographer workspace error"><PhotographerPortal /></ErrorBoundary>
+        <ErrorBoundary fallbackTitle="Photographer workspace error"><PhotographerPortal initialEventId={acceptedInvitationEventId} /></ErrorBoundary>
       ) : (
         <ErrorBoundary fallbackTitle="Event workspace error">
           {isSuperAdmin && adminEventId && <div className="px-6 pt-4"><button

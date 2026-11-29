@@ -1,5 +1,6 @@
 import {
   db,
+  auth,
   storage,
   collection,
   doc,
@@ -131,6 +132,9 @@ export const eventService = {
   async listPhotographerEvents(photographerUid: string, photographerEmail?: string): Promise<EventItem[]> {
     const eventsRef = collection(db, 'events');
     const matchedMap = new Map<string, EventItem>();
+
+    const owned = await getDocs(query(eventsRef, where('ownerUid', '==', photographerUid)));
+    owned.forEach(event => matchedMap.set(event.id, event.data() as EventItem));
 
     // 1. Indexed query by photographer email (fast, single read per assigned event)
     if (photographerEmail) {
@@ -299,75 +303,25 @@ export const eventService = {
     onProgress?: (pct: number) => void,
     onStage?: (stage: string) => void
   ): Promise<PhotoRecord> {
-    const photoId = 'ph_' + Math.random().toString(36).substring(2, 12);
-    const storagePath = `photographers/${eventId}/${photoId}`;
-
+    const user = auth.currentUser;
+    if (!user || user.uid !== uploaderUid) throw new PhotoUploadError('Sign in again before uploading.');
     const originalFileName = file.name;
     const sourceHash = await photoHash(file);
     file = await preparePhoto(file, onStage);
     onStage?.('Uploading…');
-
-    if (onProgress) onProgress(15);
-
-    // HEIC is converted locally for browser and OpenCV compatibility. Other
-    // supported formats preserve their bytes. Galleries use this uploaded image.
-    const storageRef = ref(storage, storagePath);
-    const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
-    const uploadResult = await new Promise<any>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        uploadTask.cancel();
-        reject(new PhotoUploadError('Upload timed out. Check your connection and retry.'));
-      }, 180000);
-      uploadTask.on(
-        'state_changed',
-        (snapshot) => {
-          const uploadProgress = snapshot.totalBytes
-            ? Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 70)
-            : 0;
-          if (onProgress) onProgress(15 + uploadProgress);
-        },
-        error => { clearTimeout(timeout); reject(error); },
-        () => { clearTimeout(timeout); resolve(uploadTask.snapshot); }
-      );
+    onProgress?.(15);
+    const token = await user.getIdToken();
+    const params = new URLSearchParams({ eventId, fileName: file.name, originalFileName, sourceHash });
+    const response = await fetch(`/api/photo-uploads?${params}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type },
+      body: file,
+      signal: AbortSignal.timeout(180_000)
     });
-    const downloadUrl = await getDownloadURL(uploadResult.ref);
-    if (onProgress) onProgress(90);
-
-    // 3. Construct master photo record with eventId and event_id
-    const photoRecord: PhotoRecord = {
-      id: photoId,
-      eventId,
-      event_id: eventId,
-      uploadedBy: uploaderUid,
-      uploadedByEmail: uploaderEmail || 'photographer@lumina.event',
-      uploadedAt: new Date().toISOString(),
-      storagePath,
-      rawStoragePath: storagePath,
-      downloadUrl,
-      fileName: file.name,
-      originalFileName,
-      sourceHash,
-      fileSize: file.size,
-      status: 'pending',
-      matchedAttendees: [],
-      hasBlurredFaces: false,
-      blurredFaceCount: 0
-    };
-
-    const cleanRecord = sanitizePayload(photoRecord);
-
-    // 4. Primary Write: ROOT /photos/{photoId} collection (Company Owner Master Table)
-    await setDoc(doc(db, 'photos', photoId), cleanRecord);
-
-    // 5. Dual Write: Legacy /events/{eventId}/photos/{photoId} (Subcollection compatibility)
-    try {
-      await setDoc(doc(db, 'events', eventId, 'photos', photoId), cleanRecord);
-    } catch (fsErr) {
-      console.warn('Subcollection dual-write notice:');
-    }
-
-    if (onProgress) onProgress(100);
-    return photoRecord;
+    const result = await response.json().catch(() => null);
+    if (!response.ok) throw new PhotoUploadError(result?.error || 'Photo upload failed. Please retry.');
+    onProgress?.(100);
+    return result.photo as PhotoRecord;
   },
 
   // Company Owner Master Query: Direct query to /photos table
@@ -394,7 +348,8 @@ export const eventService = {
     const photos = new Map<string, PhotoRecord>();
     for (const snapshot of snapshots) for (const item of snapshot.docs) {
       const photo = { ...item.data(), id: item.id, eventId } as PhotoRecord;
-      if (photo.uploadedBy === uploaderUid) photos.set(photo.id, photo);
+      // Root records are authoritative. Legacy mirrors may still say pending.
+      if (photo.uploadedBy === uploaderUid && !photos.has(photo.id)) photos.set(photo.id, photo);
     }
     return [...photos.values()].sort((a, b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')));
   },

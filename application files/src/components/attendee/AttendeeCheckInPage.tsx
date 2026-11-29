@@ -512,9 +512,11 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
             )}
           </div>
 
-          {previewOnly && <p className="mt-4 rounded-xl bg-indigo-50 p-3 text-sm font-semibold text-indigo-900">
-            Read-only preview. Check-in submission and photo capture are disabled.
-          </p>}
+          {previewOnly && <div className="mt-4 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900 space-y-2">
+            <p>Read-only preview. Open the live check-in form to register an attendee and capture their photo.</p>
+            <a href={`/?checkin=${encodeURIComponent(eventId)}`} target="_blank" rel="noreferrer"
+              className="inline-block font-semibold underline">Open live attendee check-in</a>
+          </div>}
 
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-4 tracking-tight">
             {event.name}
