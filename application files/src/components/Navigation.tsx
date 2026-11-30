@@ -17,9 +17,9 @@ import { ThemeToggle } from './ThemeToggle';
 
 export type ActiveSurface = 'admin' | 'manager' | 'photographer' | 'attendee';
 
-interface NavigationProps { currentSurface?: ActiveSurface; }
+interface NavigationProps { currentSurface?: ActiveSurface; onToggleUploadWorkspace?: () => void; }
 
-export const Navigation: React.FC<NavigationProps> = ({ currentSurface }) => {
+export const Navigation: React.FC<NavigationProps> = ({ currentSurface, onToggleUploadWorkspace }) => {
   const { user, profile, role, isSuperAdmin, logOut } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -55,6 +55,10 @@ export const Navigation: React.FC<NavigationProps> = ({ currentSurface }) => {
             {/* Auth / Profile Area */}
             <div className="flex items-center gap-2">
               <ThemeToggle />
+              {user && onToggleUploadWorkspace && <button onClick={onToggleUploadWorkspace}
+                className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">
+                {currentSurface === 'photographer' ? 'Manage events' : 'Upload photos'}
+              </button>}
               {user ? (
                 <div className="relative">
                   <button

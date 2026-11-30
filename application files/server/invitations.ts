@@ -98,6 +98,10 @@ async function sendInvitationEmail(
     );
   }
 
+  if (!/^re_[A-Za-z0-9_-]+$/.test(config.resendApiKey)) {
+    throw new UserFacingError('RESEND_API_KEY is malformed. Put only the Resend API key on one line in .env.local, then restart the server.');
+  }
+
   const safeEventName = escapeHtml(eventName);
   const safeManagerName = escapeHtml(managerName);
   const safeLink = escapeHtml(link);
@@ -132,7 +136,8 @@ async function sendInvitationEmail(
         `Open the invitation: ${link}`,
         `Sign in with ${recipient} to accept it. This invitation expires in 7 days.`
       ].join('\n\n')
-    })
+    }),
+    signal: AbortSignal.timeout(20_000)
   });
 
   const responseBody = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
@@ -250,7 +255,10 @@ export function registerInvitationRoutes(app: Express, config: InvitationConfig)
         }
       });
     } catch (error) {
-      console.error('Could not create photographer invitation:');
+      console.error('Could not create photographer invitation:', {
+        code: (error as { code?: unknown })?.code,
+        name: error instanceof Error ? error.name : 'Unknown error'
+      });
       const message =
         error instanceof UserFacingError ? error.message : 'Could not send the invitation. Please try again.';
       return res.status(500).json({ error: message });

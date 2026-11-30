@@ -176,7 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setInvitationStatus('accepted');
       removeInvitationTokenFromUrl();
     } catch (error) {
-      const message = 'Could not accept this invitation. Check the link and signed-in account, then try again.';
+      const message = error instanceof Error ? error.message : 'Could not accept this invitation. Check the link and signed-in account, then try again.';
       setInvitationError(message);
       setInvitationStatus('error');
     } finally {

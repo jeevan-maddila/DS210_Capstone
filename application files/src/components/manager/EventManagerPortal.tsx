@@ -41,6 +41,7 @@ import { eventService } from '../../services/eventService';
 import { thumbnailPosition } from '../../lib/thumbnail';
 import { invitationService } from '../../services/invitationService';
 import { galleryService } from '../../services/galleryService';
+import { FaceReplacement } from './FaceReplacement';
 import { EventItem, AttendeeRecord, PhotoRecord, CustomField } from '../../types';
 
 interface EventManagerPortalProps {
@@ -389,7 +390,7 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
       await loadEvents();
       showToast(`Invitation sent to ${email}.`, 'success');
     } catch (err: any) {
-      showToast('Could not send the invitation. Check the email address and try again.', 'error');
+      showToast(err instanceof Error ? err.message : 'Could not send the invitation. Please try again.', 'error');
     } finally {
       setInvitingPhotographer(false);
     }
@@ -1778,6 +1779,9 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                             )}
                           </div>
 
+                          {photo.status === 'processed' && photo.hasBlurredFaces && photo.clearedDownloadUrl && (
+                            <FaceReplacement key={`${photo.id}-${photo.processedAt}`} photo={photo} />
+                          )}
                           <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
                             <span className="text-slate-500 font-medium truncate max-w-[140px]">
                               {photo.matchedAttendees?.length > 0

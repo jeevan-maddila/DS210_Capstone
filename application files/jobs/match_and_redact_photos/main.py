@@ -443,12 +443,18 @@ def process_photo(db, bucket, engine, row, cache, max_attendees_per_source=500):
         cleared = image.copy()
         matched_ids = set()
         count_blurred = 0
+        blurred_boxes = []
         for face in faces:
             consenting_id, match_reason, _best_similarity = match_face(face["embedding"], cache[event_id])
             LOG.debug("Face match decision: %s", match_reason)
             if consenting_id is None:
                 blur_face(cleared, face["bbox"])
                 count_blurred += 1
+                x1, y1, x2, y2 = (int(v) for v in face["bbox"])
+                cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+                rx, ry = max(1, round((x2 - x1) * 0.62)), max(1, round((y2 - y1) * 0.62))
+                blurred_boxes.append({"box": [max(0, cx - rx), max(0, cy - ry),
+                                              min(image.shape[1], cx + rx + 1), min(image.shape[0], cy + ry + 1)]})
             else:
                 matched_ids.add(consenting_id)
 
@@ -461,6 +467,10 @@ def process_photo(db, bucket, engine, row, cache, max_attendees_per_source=500):
             "matchedAttendees": sorted(matched_ids),
             "hasBlurredFaces": count_blurred > 0,
             "blurredFaceCount": count_blurred,
+            "blurredFaceRegions": blurred_boxes,
+            "aiReplacementUrl": firestore.DELETE_FIELD,
+            "aiReplacementStoragePath": firestore.DELETE_FIELD,
+            "aiReplacementSourceVersion": firestore.DELETE_FIELD,
             "detectedFaceCount": len(faces),
             "thumbnailFocus": thumbnail_focus(faces, image.shape[1], image.shape[0]),
             "clearedStoragePath": cleared_path,

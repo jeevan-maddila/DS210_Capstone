@@ -33,7 +33,7 @@ interface FileUploadQueueItem {
   result?: PhotoRecord;
 }
 
-export const PhotographerPortal: React.FC = () => {
+export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = ({ initialEventId }) => {
   const { user, profile } = useAuth();
   const [assignedEvents, setAssignedEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export const PhotographerPortal: React.FC = () => {
       const list = await eventService.listPhotographerEvents(user.uid, user.email || undefined);
       setAssignedEvents(list);
       if (list.length > 0 && !selectedEventId) {
-        setSelectedEventId(list[0].id);
+        setSelectedEventId(list.some(event => event.id === initialEventId) ? initialEventId! : list[0].id);
       }
     } catch (err) {
       console.error('Failed to load photographer events:');
@@ -104,6 +104,13 @@ export const PhotographerPortal: React.FC = () => {
       setPhotos([]);
     }
   }, [selectedEventId]);
+
+  const hasPendingPhotos = photos.some(photo => photo.status === 'pending');
+  useEffect(() => {
+    if (!selectedEventId || !hasPendingPhotos) return;
+    const timer = window.setInterval(() => loadEventPhotos(selectedEventId, true), 15000);
+    return () => window.clearInterval(timer);
+  }, [selectedEventId, hasPendingPhotos]);
 
   const activeEvent = assignedEvents.find((e) => e.id === selectedEventId);
 

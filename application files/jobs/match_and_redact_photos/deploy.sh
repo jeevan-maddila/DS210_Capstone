@@ -7,6 +7,7 @@ JOB_NAME="match-photos"
 IMAGE_TAG="gcr.io/${PROJECT_ID}/${JOB_NAME}:latest"
 STORAGE_BUCKET="${STORAGE_BUCKET:-${PROJECT_ID}.firebasestorage.app}"
 DATABASE_ID="${FIRESTORE_DATABASE_ID:-ai-studio-a1858ef2-f062-409f-aaff-1218861a9484}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "==================================================================="
 echo "  Deploying Task 2: Photographer Matcher & Privacy Redactor"
@@ -20,7 +21,7 @@ gcloud config set project "${PROJECT_ID}"
 
 echo ""
 echo "[1/2] Building container image via Google Cloud Build..."
-gcloud builds submit --tag "${IMAGE_TAG}" .
+gcloud builds submit --project "${PROJECT_ID}" --tag "${IMAGE_TAG}" "${SCRIPT_DIR}"
 
 echo ""
 echo "[2/2] Deploying Cloud Run Job '${JOB_NAME}'..."

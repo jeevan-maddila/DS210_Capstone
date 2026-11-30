@@ -94,6 +94,9 @@ export interface PhotoRecord {
   rawStoragePath?: string; // Restricted original image preserved for Task 3 AI faces upgrade
   hasBlurredFaces?: boolean;
   blurredFaceCount?: number;
+  blurredFaceRegions?: { box: [number, number, number, number] }[];
+  aiReplacementUrl?: string;
+  aiReplacementStoragePath?: string;
   deleteOn?: string;
   processedAt?: string;
 }

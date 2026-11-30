@@ -5,6 +5,8 @@ import dotenv from 'dotenv';
 import { registerInvitationRoutes } from './server/invitations';
 import { registerAttendeeGalleryRoutes } from './server/attendeeGalleries';
 import { registerAdminAccountRoutes } from './server/adminAccounts';
+import { registerFaceReplacementRoutes } from './server/faceReplacement';
+import { registerPhotoUploadRoutes } from './server/photoUploads';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '.env.local') });
@@ -24,6 +26,8 @@ async function startServer() {
   });
 
   registerAdminAccountRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID });
+  registerFaceReplacementRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID, storageBucket: STORAGE_BUCKET });
+  registerPhotoUploadRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID, storageBucket: STORAGE_BUCKET });
 
   registerInvitationRoutes(app, {
     appBaseUrl: process.env.APP_BASE_URL || '',
