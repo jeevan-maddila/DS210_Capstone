@@ -1,8 +1,4 @@
-"""Evaluate cached SCRFD detections; select on development, report frozen holdout.
-
-No cloud access or new detector inference. Standard-protocol AP uses a tested
-NumPy port of supplied MATLAB scripts; predictions are also exported for MATLAB.
-"""
+"""Evaluate cached SCRFD detections on development and holdout splits."""
 from __future__ import annotations
 
 import argparse
@@ -35,7 +31,7 @@ def effective_split(manifest, smoke_keys):
 
 
 def choose_configuration(development_metrics, precision_target=.95):
-    """Never accepts holdout results. No feasible candidate means no recommendation."""
+    """Select a feasible operating point from development results."""
     eligible=[r for r in development_metrics if r["precision"]>=precision_target]
     if not eligible:
         return None
@@ -114,7 +110,7 @@ def main():
     write_csv(args.output/"split_manifest.csv",[dict(**r,evaluation_split=split[r["key"]]) for r in manifest["images"]])
     (args.output/"holdout_qa_exclusion.json").write_text(json.dumps(qa_audit,indent=2),encoding="utf-8")
     caches={};metadata={};raw={};grid=[]
-    # Only DEVELOPMENT operating-point metrics are calculated until selection is saved.
+    # Select the operating point before evaluating holdout metrics.
     for size in SIZES:
         preds,meta=read_predictions(size,records)
         raw[size],metadata[size]=preds,meta

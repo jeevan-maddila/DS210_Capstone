@@ -4,7 +4,7 @@ import type { PhotoRecord } from '../../types';
 
 type Box = [number, number, number, number];
 
-export function FaceReplacement({ photo }: { photo: PhotoRecord }) {
+export function FaceReplacement({ photo, onGenerated }: { photo: PhotoRecord; onGenerated?: (url: string) => void }) {
   const [open, setOpen] = useState(false);
   const [boxes, setBoxes] = useState<Box[]>(photo.blurredFaceRegions?.map(region => region.box) || []);
   const [busy, setBusy] = useState(false);
@@ -39,6 +39,7 @@ export function FaceReplacement({ photo }: { photo: PhotoRecord }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Face replacement failed.');
       setUrl(result.url);
+      onGenerated?.(result.url);
       regenerationRequest.current = null;
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Face replacement failed.');

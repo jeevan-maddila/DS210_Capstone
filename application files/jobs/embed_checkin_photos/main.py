@@ -1,9 +1,4 @@
-"""Shared helpers for Task 1 and Task 2.
-
-Deploy this file alongside each task's main.py. The recognition and detector weights
-are downloaded from the explicit fal/AuraFace-v1 Hugging Face repository; there are
-NO fake embedding, Haar-cascade or unaligned-crop fallbacks.
-"""
+"""Generate attendee face embeddings with AuraFace."""
 from __future__ import annotations
 
 import base64
@@ -41,7 +36,7 @@ def storage_bucket():
 
 
 def unit_vector(candidate):
-    """Accept only genuine, finite, approximately normalized 512-D embeddings."""
+    """Validate finite, approximately normalized 512-dimensional embeddings."""
     if candidate is None:
         return None
     try:
@@ -90,10 +85,7 @@ class FaceEngine:
         LOG.info("AuraFace loaded: detector + glintr100 recognition; det_size=%d", det_size)
 
     def detect(self, bgr_image):
-        """List of {'bbox': (x1,y1,x2,y2), 'embedding': ndarray | None}.
-
-        No detection does NOT establish that a photograph contains no people.
-        """
+        """Return detected bounding boxes and optional face embeddings."""
         if bgr_image is None or bgr_image.ndim != 3 or bgr_image.shape[2] != 3:
             raise ValueError("Expected a BGR color image")
         faces = self.app.get(bgr_image, max_num=0)
@@ -119,11 +111,7 @@ def _limit_size(payload: bytes) -> bytes:
 
 
 def download_image(bucket, source: str | None) -> bytes:
-    """Download from exact GCS path, gs://, Firebase Storage URL or HTTPS URL.
-
-    Known Firebase URLs are resolved through the authenticated GCS client, avoiding
-    missing download-token errors. No speculative or cross-event path rewrites.
-    """
+    """Read an image from a Storage path or URL."""
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Missing image source")
     if source.startswith("data:image/"):
@@ -185,7 +173,7 @@ def read_from_sources(bucket, *sources):
 
 
 def biometrics_retired(data, now):
-    """A retry or --force must never revive purged or expired attendee templates."""
+    """Check whether an attendee template has expired or been purged."""
     if data.get("embeddingStatus") == "purged" or data.get("biometricsPurgedAt"):
         return True
     expiry = data.get("embeddingExpiresAt")
@@ -198,7 +186,7 @@ def biometrics_retired(data, now):
 
 
 def update_existing(db, refs, changes):
-    """Recheck retention inside the transaction so cleanup wins concurrent retries."""
+    """Update active templates transactionally, preserving their expiration dates."""
     unique = {ref.path: ref for ref in refs}
     if not unique:
         raise RuntimeError("No Firestore references to update")
@@ -222,7 +210,7 @@ def update_existing(db, refs, changes):
 
 
 def blur_face(image, bbox):
-    """Aggressive rectangular pixelation + blur, with padding for face edges."""
+    """Pixelate and blur a padded face region."""
     height, width = image.shape[:2]
     x1, y1, x2, y2 = bbox
     pad_x = int((x2 - x1) * 0.30)
@@ -258,7 +246,6 @@ def upload_cleared_image(bucket, storage_path: str, bgr_image):
     return url
 
 
-# ---- Cloud Run TASK1 entrypoint ----
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -306,7 +293,7 @@ def parse_pubsub(value):
 
 
 def collect_attendees(db, event_id, attendee_id, limit, force=False, scan_limit=100):
-    """Root /attendees is authoritative. Never inspect event mirrors."""
+    """Load attendee templates from the root collection."""
     if limit < 1 or scan_limit < 1:
         raise ValueError("limit and scan_limit must be positive")
     if not (event_id or attendee_id):
@@ -357,7 +344,7 @@ def main():
     event_from_upload, attendee_from_upload = parse_pubsub(args.pubsub_message)
     event_id = args.event_id or event_from_upload
     attendee_id = args.attendee_id or attendee_from_upload
-    # An irrelevant bucket notification MUST NOT trigger a global database scan.
+    # Ignore notifications outside the check-in prefix.
     if args.pubsub_message and not (event_from_upload or attendee_from_upload) and not (args.event_id or args.attendee_id):
         LOG.info("Skipping unrelated Storage notification (not a check-in photo)")
         return
@@ -387,7 +374,7 @@ def main():
         try:
             image = read_from_sources(bucket, *row["photos"])
             faces = engine.detect(image)
-            # A check-in photo must be a single-person portrait. No center-crop guessing.
+            # Require one detected face per check-in photo.
             if len(faces) != 1 or faces[0]["embedding"] is None:
                 raise RuntimeError(f"Check-in photo has {len(faces)} validly detected face(s); exactly one required")
             vec = faces[0]["embedding"].astype(float).tolist()
@@ -398,8 +385,7 @@ def main():
                 "embeddingPhotoFingerprint": row["photo_fingerprint"],
                 "embeddingStatus": "completed",
                 "embeddedAt": now,
-                # A cleanup job must remove biometric fields at this time; DO NOT
-                # configure Firestore TTL on attendee docs (it deletes the entire doc).
+                # Field cleanup preserves the document; Firestore TTL deletes it.
                 "embeddingExpiresAt": now + timedelta(days=args.retention_days),
                 "embeddingError": None,
                 "deleteOn": firestore.DELETE_FIELD,

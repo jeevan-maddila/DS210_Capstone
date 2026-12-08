@@ -59,11 +59,15 @@ gcloud run jobs add-iam-policy-binding "$JOB_NAME" --region="$REGION" --project=
 
 if [[ "$APPLY" == true ]]; then
   OPERATION=create
-  if [[ "$SCHEDULE_EXISTS" == true ]]; then OPERATION=update; fi
+  HEADER_FLAG=--headers=Content-Type=application/json
+  if [[ "$SCHEDULE_EXISTS" == true ]]; then
+    OPERATION=update
+    HEADER_FLAG=--update-headers=Content-Type=application/json
+  fi
   gcloud scheduler jobs "$OPERATION" http "$SCHEDULER_NAME" \
     --project="$PROJECT_ID" --location="$REGION" --schedule="$SCHEDULE" --time-zone="$TIME_ZONE" \
     --uri="https://run.googleapis.com/v2/projects/${PROJECT_ID}/locations/${REGION}/jobs/${JOB_NAME}:run" \
-    --http-method=POST --headers=Content-Type=application/json --message-body='{}' \
+    --http-method=POST "$HEADER_FLAG" --message-body='{}' \
     --oauth-service-account-email="$INVOKER" \
     --oauth-token-scope=https://www.googleapis.com/auth/cloud-platform
   if [[ "$SCHEDULE_EXISTS" == true ]]; then

@@ -40,7 +40,6 @@ const DEFAULT_MARKETING_CHANNELS = [
   'Event Website & Press Releases'
 ];
 
-// Advisory checks inspect only a small centered image in the browser.
 function photoQualityTips(source: CanvasImageSource, width: number, height: number): string[] {
   const tips: string[] = [];
   const side = Math.min(width, height);
@@ -77,7 +76,6 @@ function photoQualityTips(source: CanvasImageSource, width: number, height: numb
     }
     if (squares / count - (sum / count) ** 2 < 30) tips.push('This photo may be blurry. Hold still and try again.');
   } catch {
-    // Unsupported image analysis must not prevent check-in.
   }
   return tips;
 }
@@ -87,7 +85,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
   const [loadingEvent, setLoadingEvent] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
 
-  // Form State
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -96,20 +93,16 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
   const [dietaryAccessibility, setDietaryAccessibility] = useState('');
   const [customResponses, setCustomResponses] = useState<Record<string, string | boolean>>({});
 
-  // Non-obligatory Photo Marketing & Tagging Consent
   const [photoConsentGiven, setPhotoConsentGiven] = useState(false);
 
-  // Granular Marketing Channel Permissions (e.g., Allow Facebook, Block Instagram)
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Flow State
   const [step, setStep] = useState<Step>('form');
   const [attendeeId, setAttendeeId] = useState<string | null>(null);
 
-  // Camera State
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -121,7 +114,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
-  // Kiosk Auto-Reset Countdown (5 seconds)
   const AUTO_RESET_DELAY = 5;
   const [countdown, setCountdown] = useState<number>(AUTO_RESET_DELAY);
   const [autoResetPaused, setAutoResetPaused] = useState(false);
@@ -140,7 +132,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
             setTicketType(data.ticketTypes[0]);
           }
 
-          // Initialize custom fields
           const initialCustom: Record<string, string | boolean> = {};
           data.customFields?.forEach((f) => {
             if (f.type === 'boolean') {
@@ -151,7 +142,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
           });
           setCustomResponses(initialCustom);
 
-          // Pre-select channels for when the user opts in
           const availableChannels =
             data.marketingChannels && data.marketingChannels.length > 0
               ? data.marketingChannels
@@ -169,21 +159,18 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
     }
   }, [eventId]);
 
-  // Clean up camera stream on unmount
   useEffect(() => {
     return () => {
       stopCamera();
     };
   }, []);
 
-  // Automatically start camera when moving into camera step
   useEffect(() => {
     if (step === 'camera' && !capturedPhotoDataUrl) {
       startCamera();
     }
   }, [step]);
 
-  // Ensure stream is attached to video whenever cameraStream updates
   useEffect(() => {
     if (videoRef.current && cameraStream) {
       videoRef.current.srcObject = cameraStream;
@@ -196,7 +183,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
     }
   }, [cameraStream]);
 
-  // Auto-reset countdown timer for kiosk flow (5 seconds)
   useEffect(() => {
     if (step !== 'confirmation' || autoResetPaused) {
       return;
@@ -258,8 +244,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
 
       setAttendeeId(res.attendeeId);
 
-      // If photo marketing/tagging consent was granted, offer optional selfie step;
-      // otherwise, proceed directly to confirmation without any camera requirement
       if (photoConsentGiven) {
         setStep('camera');
       } else {
@@ -273,7 +257,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
     }
   };
 
-  // Camera Management
   const startCamera = async () => {
     setCameraError(null);
     setCameraStarting(true);
@@ -319,7 +302,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
     setVideoLoaded(false);
   };
 
-  // High performance, compressed thumbnail snapshot to avoid slow network uploads
   const takeSnapshot = () => {
     if (!videoRef.current || !canvasRef.current) return;
     const video = videoRef.current;
@@ -330,14 +312,12 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
     const rawSize = Math.min(rawWidth, rawHeight);
     setQualityTips(photoQualityTips(video, rawWidth, rawHeight));
 
-    // Scale down to max 360x360 square thumbnail (~25 KB)
     const targetSize = Math.min(360, rawSize);
     canvas.width = targetSize;
     canvas.height = targetSize;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Crop center square
     const startX = (rawWidth - rawSize) / 2;
     const startY = (rawHeight - rawSize) / 2;
     ctx.drawImage(video, startX, startY, rawSize, rawSize, 0, 0, targetSize, targetSize);
@@ -384,7 +364,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
     startCamera();
   };
 
-  // Upload only after the attendee confirms the preview.
   const handleConfirmPhoto = async () => {
     if (previewOnly) return;
     if (!capturedPhotoDataUrl || !attendeeId) return;
@@ -495,7 +474,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-100 via-slate-50 to-slate-100 py-10 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto">
-        {/* Event Header Banner */}
         <header className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 mb-6">
           <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-slate-100">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold tracking-wide uppercase">
@@ -554,7 +532,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
           </ol>
         </nav>
 
-        {/* STEP 1: FORM */}
         {step === 'form' && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80">
             <div className="mb-6">
@@ -573,7 +550,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
 
             <form onSubmit={handleFormSubmit} className="space-y-5">
               <fieldset disabled={previewOnly} className="space-y-5">
-              {/* Full Name */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Full Name <span className="text-rose-500">*</span>
@@ -588,7 +564,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 />
               </div>
 
-              {/* Email Address */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Email Address <span className="text-rose-500">*</span>
@@ -603,7 +578,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 />
               </div>
 
-              {/* Phone Number (Optional) */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Phone Number <span className="text-slate-400 font-normal">(Optional)</span>
@@ -617,7 +591,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 />
               </div>
 
-              {/* Ticket Type / Tier */}
               {event.ticketTypes && event.ticketTypes.length > 0 && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -637,7 +610,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* Session Preferences (Multi-select) */}
               {event.sessions && event.sessions.length > 0 && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-2">
@@ -662,7 +634,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* Dietary / Accessibility */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Dietary / Accessibility Preferences <span className="text-slate-400 font-normal">(Optional)</span>
@@ -676,7 +647,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 />
               </div>
 
-              {/* Custom Fields (Up to 5) */}
               {event.customFields && event.customFields.length > 0 && (
                 <div className="pt-2 border-t border-slate-100 space-y-4">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -719,7 +689,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* EVENT PHOTOGRAPHY, MEDIA & MARKETING DISCLAIMER */}
               <div className="pt-5 border-t border-slate-200 space-y-4">
                 <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100/90 text-xs text-indigo-950 leading-relaxed flex items-start gap-3.5">
                   <Megaphone className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
@@ -739,7 +708,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                   </div>
                 </div>
 
-                {/* NON-OBLIGATORY SINGLE CONSENT CHECKBOX */}
                 <label
                   className={`flex items-start gap-3.5 cursor-pointer p-4 rounded-2xl border transition select-none ${
                     photoConsentGiven
@@ -772,7 +740,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                   </div>
                 </label>
 
-                {/* GRANULAR MARKETING CHANNELS SELECTION */}
                 {photoConsentGiven ? (
                   <div className="p-4 rounded-2xl bg-white border border-indigo-200/90 shadow-xs space-y-3 transition-all animate-fadeIn">
                     <div className="flex items-center justify-between flex-wrap gap-2">
@@ -838,7 +805,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 )}
               </div>
 
-              {/* Submit Button */}
               <button
                 type="submit"
                 disabled={submitting || previewOnly}
@@ -861,7 +827,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
           </div>
         )}
 
-        {/* STEP 2: CAMERA CAPTURE (OPTIONAL FOR USERS WHO CONSENTED) */}
         {step === 'camera' && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80">
             <div className="text-center max-w-md mx-auto mb-6">
@@ -890,9 +855,7 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
               </div>
             )}
 
-            {/* Camera Viewport / Preview */}
             <div className="relative aspect-square max-w-xs sm:max-w-sm mx-auto bg-slate-900 rounded-3xl overflow-hidden shadow-inner flex items-center justify-center border-4 border-slate-100">
-              {/* Always-mounted Live Video Feed */}
               <video
                 ref={videoRef}
                 autoPlay
@@ -923,7 +886,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* Snapshot Preview */}
               {capturedPhotoDataUrl && (
                 <img
                   src={capturedPhotoDataUrl}
@@ -932,7 +894,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 />
               )}
 
-              {/* Non-Black Loading & Connecting Placeholder */}
               {!capturedPhotoDataUrl && (!cameraActive || cameraStarting || !videoLoaded) && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-300 z-5 bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
                   {cameraStarting || (cameraActive && !videoLoaded) ? (
@@ -971,7 +932,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* Hidden Canvas for capture */}
               <canvas ref={canvasRef} className="hidden" />
             </div>
 
@@ -985,7 +945,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
               </div>
             )}
 
-            {/* Controls */}
             <div className="mt-6 flex flex-col gap-3 max-w-sm mx-auto">
               {capturedPhotoDataUrl ? (
                 <div className="flex gap-3">
@@ -1040,7 +999,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                     <span className="bg-white px-2 text-[10px] uppercase tracking-wider font-semibold text-slate-400">or</span>
                   </div>
 
-                  {/* File picker for photo library / gallery (explicit extensions prevent camera hijacking on mobile) */}
                   <label className="w-full py-2.5 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs">
                     <Upload className="w-4 h-4 text-indigo-600" />
                     <span>Upload from device / photo library</span>
@@ -1054,7 +1012,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* Skip Option */}
               <button
                 onClick={handleSkipPhoto}
                 disabled={uploadingPhoto}
@@ -1066,7 +1023,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
           </div>
         )}
 
-        {/* STEP 3: CONFIRMATION SCREEN */}
         {step === 'confirmation' && (
           <div className="bg-white rounded-3xl p-8 sm:p-12 shadow-sm border border-slate-200/80 text-center max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-100">
@@ -1084,7 +1040,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
               You are officially checked in to <strong>{event.name}</strong>. Enjoy your event!
             </p>
 
-            {/* Check-In Summary Badge */}
             <div className="bg-slate-50 rounded-2xl p-4 text-left border border-slate-200/70 mt-6 space-y-2.5 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span className="text-slate-400">Badge Name:</span>
@@ -1103,7 +1058,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </div>
               )}
 
-              {/* Marketing & Photo Consent Status */}
               <div className="pt-2 border-t border-slate-200/70">
                 <div className="flex justify-between items-center mb-1">
                   <span className="text-slate-400">Photo Marketing Consent:</span>
@@ -1155,7 +1109,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
               </div>
             </div>
 
-            {/* Auto-Reset Countdown Bar for Kiosk Flow */}
             <div className="mt-6 p-4 rounded-2xl bg-indigo-50/80 border border-indigo-100 flex flex-col items-center gap-2 text-left">
               <div className="flex items-center justify-between w-full text-xs">
                 <span className="text-slate-700 font-medium flex items-center gap-1.5">
@@ -1178,7 +1131,6 @@ export const AttendeeCheckInPage: React.FC<AttendeeCheckInPageProps> = ({ eventI
                 </button>
               </div>
 
-              {/* Progress Bar */}
               {!autoResetPaused && (
                 <div className="w-full h-1.5 bg-indigo-100 rounded-full overflow-hidden mt-1">
                   <div

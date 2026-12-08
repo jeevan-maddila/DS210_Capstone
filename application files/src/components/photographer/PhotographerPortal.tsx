@@ -44,7 +44,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
   const [deleteConfirmPhoto, setDeleteConfirmPhoto] = useState<PhotoRecord | null>(null);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
 
-  // Upload & processing notification state
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -52,7 +51,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
   const uploadingRef = useRef(false);
   const [uploadingBatch, setUploadingBatch] = useState(false);
 
-  // Load photographer assigned events
   const loadEvents = async () => {
     if (!user) return;
     setLoadingEvents(true);
@@ -75,7 +73,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
 
   const photosCacheRef = useRef<Map<string, { photos: PhotoRecord[]; cachedAt: number }>>(new Map());
 
-  // Load photos when event selected
   const loadEventPhotos = async (eventId: string, forceRefresh = false) => {
     const cached = photosCacheRef.current.get(eventId);
     const now = Date.now();
@@ -114,7 +111,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
 
   const activeEvent = assignedEvents.find((e) => e.id === selectedEventId);
 
-  // Handle files selected (drag-drop or file picker)
   const handleFiles = async (files: FileList | null) => {
     if (!files || !selectedEventId || !user || uploadingRef.current) return;
     const eventId = selectedEventId;
@@ -178,7 +174,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
         prev.map((q) => (q.id === item.id ? { ...q, progress: 100, status: 'completed', result: photoRecord } : q))
       );
 
-      // Prepend to photos list
       setPhotos((prev) => [photoRecord, ...prev.filter((p) => p.id !== photoRecord.id)]);
       return photoRecord;
     } catch (err: any) {
@@ -232,7 +227,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* Top Banner */}
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between flex-wrap gap-4">
           <div>
@@ -245,7 +239,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
             <h1 className="text-2xl font-bold text-slate-900 mt-1">Photo Upload & Assignment Hub</h1>
           </div>
 
-          {/* User badge */}
           <div className="flex items-center gap-3">
             <div className="text-right text-xs">
               <div className="font-semibold text-slate-800">{profile?.displayName || user?.displayName || 'Photographer'}</div>
@@ -280,7 +273,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Event Selector Tabs */}
             <div className="flex items-center gap-3 overflow-x-auto pb-2 border-b border-slate-200">
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap mr-2">
                 Assigned Events ({assignedEvents.length}):
@@ -309,7 +301,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
 
             {activeEvent && (
               <>
-                {/* Event Overview Card */}
                 <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-bold text-slate-900">{activeEvent.name}</h2>
@@ -343,7 +334,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                   </div>
                 </div>
 
-                {/* Upload Status / Pipeline Notice Banner */}
                 {statusMessage && (
                   <div className="p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 bg-indigo-50/90 border-indigo-200 text-indigo-900 transition">
                     <div className="flex items-center gap-2.5">
@@ -359,7 +349,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                   </div>
                 )}
 
-                {/* Bulk Photo Uploader */}
                 <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-sm">
                   <div className="mb-4">
                     <h3 className="text-base font-semibold text-slate-900">Bulk Photo Uploader</h3>
@@ -368,7 +357,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                     </p>
                   </div>
 
-                  {/* Drag and Drop Zone */}
                   <div
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -407,7 +395,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                     </p>
                   </div>
 
-                  {/* Upload Progress Queue */}
                   {uploadQueue.length > 0 && (
                     <div className="mt-6 space-y-2.5">
                       <div className="flex items-center justify-between text-xs text-slate-500">
@@ -437,7 +424,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                               </div>
 
                               {item.status === 'error' && <p className="text-rose-700 mt-1">{item.errorMessage}</p>}
-                              {/* Progress bar */}
                               <div className="w-full h-1.5 bg-slate-200 rounded-full mt-1.5 overflow-hidden">
                                 <div
                                   className={`h-full transition-all duration-200 ${
@@ -473,7 +459,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                   )}
                 </div>
 
-                {/* Uploaded Photos Grid */}
                 <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-sm">
                   <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
                     <div>
@@ -507,7 +492,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                             key={photo.id}
                             className="group relative bg-slate-50 rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-md transition flex flex-col"
                           >
-                            {/* Thumbnail */}
                             <div className="relative aspect-video bg-slate-900 overflow-hidden">
                               <a href={photo.downloadUrl} target="_blank" rel="noreferrer" aria-label={"Open original " + photo.fileName}><img
                                 src={photo.downloadUrl}
@@ -516,7 +500,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                               className="w-full h-full object-contain"
                               /></a>
 
-                              {/* Delete button (Photographer can delete own upload) */}
                               {isOwnUpload && (
                                 <button
                                   onClick={() => setDeleteConfirmPhoto(photo)}
@@ -528,7 +511,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
                               )}
                             </div>
 
-                            {/* Card Details */}
                             <div className="p-3 flex-1 flex flex-col justify-between text-xs">
                               <div>
                                 <div className="font-semibold text-slate-800 truncate" title={photo.fileName}>
@@ -558,7 +540,6 @@ export const PhotographerPortal: React.FC<{ initialEventId?: string | null }> = 
         )}
       </main>
 
-      {/* Delete Confirmation Modal */}
       {deleteConfirmPhoto && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-200">

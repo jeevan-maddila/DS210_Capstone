@@ -44,7 +44,7 @@ def expired(data, cutoff, retention_days=30):
 
 
 def purge_patch(data, cutoff, delete_field):
-    """A fixed allowlist makes registration, consent, and photo fields untouchable."""
+    """Build field updates for expired biometric data."""
     if (data.get("embeddingStatus") == "purged"
             and data.get("biometricsPurgedAt")
             and not any(field in data for field in BIOMETRIC_FIELDS)):
@@ -64,11 +64,7 @@ def attendee_path(path):
 
 
 def purge_family(db, reference, cutoff, retention_days, firestore, dry_run=True):
-    """Re-read root and mirror before an atomic field-only update.
-
-    The current root record is authoritative. A stale mirror cannot purge a
-    refreshed root. Orphan mirrors use their own expiry and are never recreated.
-    """
+    """Purge expired biometric fields transactionally, using root-record expiration."""
     identity = attendee_path(reference.path)
     if identity is None:
         return 0

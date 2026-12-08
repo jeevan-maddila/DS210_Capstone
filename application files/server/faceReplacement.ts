@@ -95,7 +95,6 @@ export function registerFaceReplacementRoutes(app: Express, config: Config) {
     const operation = randomUUID();
     let claimed = false;
     const { db, app: firebaseApp } = getAdminServices(config);
-    // Server-only state prevents overlapping requests and reuses completed face patches.
     const work = db.collection('faceReplacementOperations').doc(createHash('sha256').update(JSON.stringify([eventId, photoId])).digest('hex'));
     const photoRef = db.collection('photos').doc(photoId);
     const legacyRef = db.collection('events').doc(eventId).collection('photos').doc(photoId);

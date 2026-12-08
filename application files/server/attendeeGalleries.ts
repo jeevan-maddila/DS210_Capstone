@@ -1,3 +1,4 @@
+import { zipDateTime, localZipHeader, centralZipHeader, endOfCentralDirectory, writeResponse } from './downloadArchive';
 import { createHash, createHmac } from 'node:crypto';
 import type { Express, Response } from 'express';
 import { crc32 } from 'node:zlib';
@@ -62,68 +63,6 @@ function escapeHtml(value: string): string {
 function cleanFilename(value: unknown, fallback: string): string {
   const cleaned = typeof value === 'string' ? value.replace(/[^a-zA-Z0-9._ -]/g, '_').trim() : '';
   return cleaned || fallback;
-}
-
-function zipDateTime(date = new Date()) {
-  const year = Math.max(1980, Math.min(2107, date.getFullYear()));
-  return {
-    date: ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate(),
-    time: (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2)
-  };
-}
-
-function localZipHeader(name: Buffer, size: number, checksum: number, date: number, time: number) {
-  const header = Buffer.alloc(30);
-  header.writeUInt32LE(0x04034b50, 0);
-  header.writeUInt16LE(20, 4);
-  header.writeUInt16LE(0x0800, 6);
-  header.writeUInt16LE(0, 8);
-  header.writeUInt16LE(time, 10);
-  header.writeUInt16LE(date, 12);
-  header.writeUInt32LE(checksum, 14);
-  header.writeUInt32LE(size, 18);
-  header.writeUInt32LE(size, 22);
-  header.writeUInt16LE(name.length, 26);
-  return Buffer.concat([header, name]);
-}
-
-function centralZipHeader(
-  name: Buffer,
-  size: number,
-  checksum: number,
-  offset: number,
-  date: number,
-  time: number
-) {
-  const header = Buffer.alloc(46);
-  header.writeUInt32LE(0x02014b50, 0);
-  header.writeUInt16LE(20, 4);
-  header.writeUInt16LE(20, 6);
-  header.writeUInt16LE(0x0800, 8);
-  header.writeUInt16LE(0, 10);
-  header.writeUInt16LE(time, 12);
-  header.writeUInt16LE(date, 14);
-  header.writeUInt32LE(checksum, 16);
-  header.writeUInt32LE(size, 20);
-  header.writeUInt32LE(size, 24);
-  header.writeUInt16LE(name.length, 28);
-  header.writeUInt32LE(offset, 42);
-  return Buffer.concat([header, name]);
-}
-
-function endOfCentralDirectory(entries: number, centralSize: number, centralOffset: number) {
-  const record = Buffer.alloc(22);
-  record.writeUInt32LE(0x06054b50, 0);
-  record.writeUInt16LE(entries, 8);
-  record.writeUInt16LE(entries, 10);
-  record.writeUInt32LE(centralSize, 12);
-  record.writeUInt32LE(centralOffset, 16);
-  return record;
-}
-
-async function writeResponse(res: Response, data: Buffer) {
-  if (res.write(data)) return;
-  await new Promise<void>((resolve) => res.once('drain', resolve));
 }
 
 function galleryToken(config: GalleryConfig, eventId: string, attendeeId: string, snapshotHash: string) {
@@ -202,7 +141,8 @@ async function sendBatch(config: GalleryConfig, eventName: string, candidates: D
     message?: string;
   };
   if (!response.ok) {
-    throw new Error(body.message || `Resend returned HTTP ${response.status}`);
+    console.error('Resend gallery delivery rejected; HTTP status:', response.status);
+    throw new UserFacingError(`Resend rejected gallery email (HTTP ${response.status}). Check the API key, sender domain, and permitted test recipients.`);
   }
   return Array.isArray(body.data) ? body.data : [];
 }
@@ -279,9 +219,15 @@ export function registerAttendeeGalleryRoutes(app: Express, config: GalleryConfi
     if (!eventId || eventId.includes('/') || eventId.length > 200) {
       return res.status(400).json({ error: 'A valid event is required.' });
     }
-    if (!config.resendApiKey || !config.emailFrom || !config.appBaseUrl) {
+    const missing = [
+      !config.resendApiKey && 'RESEND_API_KEY',
+      !config.emailFrom && 'EMAIL_FROM',
+      !config.appBaseUrl && 'APP_BASE_URL',
+      config.galleryTokenSecret.length < 32 && 'GALLERY_TOKEN_SECRET (at least 32 characters)'
+    ].filter(Boolean);
+    if (missing.length) {
       return res.status(500).json({
-        error: 'Email delivery is not configured. Set RESEND_API_KEY, EMAIL_FROM, and APP_BASE_URL.'
+        error: `Gallery delivery is not configured. Set ${missing.join(', ')} on the running web service.`
       });
     }
 
@@ -376,6 +322,7 @@ export function registerAttendeeGalleryRoutes(app: Express, config: GalleryConfi
 
       let sent = 0;
       let failed = 0;
+      let deliveryError: string | undefined;
       for (let start = 0; start < candidates.length; start += MAX_BATCH_SIZE) {
         const chunk = candidates.slice(start, start + MAX_BATCH_SIZE);
         try {
@@ -392,6 +339,7 @@ export function registerAttendeeGalleryRoutes(app: Express, config: GalleryConfi
           await batch.commit();
           sent += chunk.length;
         } catch (error) {
+          deliveryError = error instanceof UserFacingError ? error.message : 'Gallery delivery failed. Check the web service logs and retry.';
           console.error('Gallery email batch failed:');
           const batch = db.batch();
           chunk.forEach((candidate) => {
@@ -410,6 +358,7 @@ export function registerAttendeeGalleryRoutes(app: Express, config: GalleryConfi
         success: failed === 0,
         eligible: candidates.length + skipped,
         failed,
+        ...(deliveryError ? { deliveryError } : {}),
         sent,
         skipped
       });

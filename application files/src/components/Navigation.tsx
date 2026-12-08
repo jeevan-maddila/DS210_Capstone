@@ -30,7 +30,6 @@ export const Navigation: React.FC<NavigationProps> = ({ currentSurface, onToggle
       <nav className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14">
-            {/* Brand Logo & Name */}
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-400 flex items-center justify-center font-bold text-base shadow-sm">
                 L
@@ -52,7 +51,6 @@ export const Navigation: React.FC<NavigationProps> = ({ currentSurface, onToggle
               {isSuperAdmin ? 'Superuser' : role === 'photographer' ? 'Photographer' : 'Event manager'}
             </div>}
 
-            {/* Auth / Profile Area */}
             <div className="flex items-center gap-2">
               <ThemeToggle />
               {user && onToggleUploadWorkspace && <button onClick={onToggleUploadWorkspace}
@@ -121,7 +119,6 @@ export const Navigation: React.FC<NavigationProps> = ({ currentSurface, onToggle
         </div>
       </nav>
 
-      {/* Auth Modal */}
       <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}

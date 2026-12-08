@@ -1,9 +1,7 @@
-"""Detection accounting and a NumPy port of the supplied WIDER MATLAB protocol.
+"""Compute detection metrics using the WIDER FACE evaluation protocol.
 
-Protocol reference: data/raw/widerface/eval_tools/{evaluation,norm_score,boxoverlap}.m
-This is a port, not an execution of MATLAB. AP preserves official masks and +1 IoU.
-Custom operating-point accounting instead uses continuous box areas and valid hard faces.
-"""
+AP uses official masks and inclusive pixel coordinates. Operating-point
+metrics use continuous box areas and valid hard faces."""
 import numpy as np
 
 
@@ -120,7 +118,7 @@ def official_protocol_ap(records,predictions,subset):
 
 
 def breakdown(rows, threshold, attribute):
-    """GT-based recall only. False detections cannot be assigned a true face attribute."""
+    """Compute recall grouped by ground-truth face attributes."""
     result = {}
     for row in rows:
         rec=row["rec"]

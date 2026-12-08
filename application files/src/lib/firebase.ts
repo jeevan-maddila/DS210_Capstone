@@ -42,10 +42,8 @@ import {
 } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// Initialize Firebase App
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
-// CRITICAL: Initialize Firestore with persistent IndexedDB local cache and explicit databaseId
 function createFirestoreInstance() {
   const dbId = firebaseConfig.firestoreDatabaseId;
   try {
@@ -98,7 +96,6 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error('The request could not be completed. Please try again.');
 }
 
-// Connection test as required by skill guidelines
 export async function testConnection(): Promise<boolean> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -108,13 +105,10 @@ export async function testConnection(): Promise<boolean> {
       console.warn('Firebase client is offline or initial connection pending.');
       return false;
     }
-    // A permission-denied here is normal since /test/connection has default deny,
-    // which confirms the server is reachable and active.
     return true;
   }
 }
 
-// Run connection test non-blocking on boot
 testConnection().catch(() => {});
 
 export {

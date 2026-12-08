@@ -12,10 +12,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR can be disabled via the DISABLE_HMR environment variable.
-      // File watching can be disabled to prevent unnecessary reloads.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

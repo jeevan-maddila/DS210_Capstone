@@ -1,4 +1,5 @@
 import express from 'express';
+import { registerMarketingDownloadRoutes } from './server/marketingDownloads';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -20,7 +21,6 @@ async function startServer() {
   const app = express();
   app.use(express.json());
 
-  // Health check endpoint
   app.get('/api/health', (_req, res) => {
     return res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
@@ -28,13 +28,14 @@ async function startServer() {
   registerAdminAccountRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID });
   registerFaceReplacementRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID, storageBucket: STORAGE_BUCKET });
   registerPhotoUploadRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID, storageBucket: STORAGE_BUCKET });
+  registerMarketingDownloadRoutes(app, { projectId: GCP_PROJECT_ID, databaseId: FIRESTORE_DATABASE_ID, storageBucket: STORAGE_BUCKET });
 
   registerInvitationRoutes(app, {
     appBaseUrl: process.env.APP_BASE_URL || '',
     databaseId: FIRESTORE_DATABASE_ID,
     emailFrom: process.env.EMAIL_FROM || '',
     projectId: GCP_PROJECT_ID,
-    resendApiKey: process.env.RESEND_API_KEY || ''
+    resendApiKey: (process.env.RESEND_API_KEY || '').trim()
   });
 
   registerAttendeeGalleryRoutes(app, {
@@ -47,11 +48,10 @@ async function startServer() {
         ? `local-gallery:${process.env.RESEND_API_KEY}`
         : ''),
     projectId: GCP_PROJECT_ID,
-    resendApiKey: process.env.RESEND_API_KEY || '',
+    resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
     storageBucket: STORAGE_BUCKET
   });
 
-  // Vite dev middleware or static production serve
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

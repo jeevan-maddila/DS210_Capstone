@@ -163,7 +163,7 @@ def show_viewer(paths, notes):
             if self.original is None:
                 return
             self.fit_mode = False
-            # Bound rendered memory, without modifying the original image on disk.
+            # Limit rendered image size.
             maximum = max(1.0, min(8.0, math.sqrt(30_000_000 / (self.original.width * self.original.height))))
             self.zoom = min(maximum, max(.05, self.zoom * factor))
             self.draw()

@@ -78,19 +78,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const acceptingInvitationRef = useRef<string | null>(null);
   const pendingSignUpRef = useRef<{ role: UserRole; displayName?: string } | null>(null);
 
-  // Preserve the opaque token while the photographer completes sign-in.
   useEffect(() => {
     if (pendingInvitationToken) {
       sessionStorage.setItem(INVITATION_TOKEN_KEY, pendingInvitationToken);
       removeInvitationTokenFromUrl();
     }
 
-    // Old invite URLs are intentionally no longer trusted.
     sessionStorage.removeItem('lumina_pending_invite_event');
     sessionStorage.removeItem('lumina_pending_invite_email');
     removeLegacyInvitationParamsFromUrl();
 
-    // Discard legacy preview sessions; only Firebase can establish a user.
     sessionStorage.removeItem('lumina_demo_session');
   }, []);
 
@@ -256,7 +253,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await signOut(auth);
     } catch (e) {
-      // ignore
     }
     sessionStorage.removeItem('lumina_demo_session');
     setUser(null);

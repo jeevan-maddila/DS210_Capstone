@@ -60,7 +60,6 @@ export const adminService = {
     }
   },
 
-  // Company Owner Master Photo Query: Returns all photos directly across all events
   async getAllPhotos(): Promise<PhotoRecord[]> {
     try {
       const [photos, events] = await Promise.all([
@@ -71,7 +70,6 @@ export const adminService = {
       const eventMap = new Map<string, string>();
       events.forEach((e) => eventMap.set(e.id, e.name));
 
-      // Attach readable event names to photos
       return photos.map((p) => ({
         ...p,
         eventName: p.eventName || eventMap.get(p.eventId) || eventMap.get(p.event_id || '') || 'Unassigned Event'
@@ -82,7 +80,6 @@ export const adminService = {
     }
   },
 
-  // Company Owner Master Users Query: Returns all users directly
   async getAllUsers(): Promise<UserProfile[]> {
     try {
       const snap = await getDocs(collection(db, 'users'));
@@ -125,7 +122,6 @@ export const adminService = {
       const managersMap = new Map<string, ManagerSummary>();
       const photographersMap = new Map<string, PhotographerSummary>();
 
-      // Populate known users from master users table
       allUsers.forEach((u) => {
         if (!u) return;
         const uEmail = (u.email || '').toLowerCase();
@@ -152,7 +148,6 @@ export const adminService = {
         }
       });
 
-      // Augment events with counts
       const enhancedEvents: EventItem[] = events.map((ev) => {
         if (!ev) return ev;
         const evId = ev.id || '';
@@ -181,7 +176,6 @@ export const adminService = {
           });
         }
 
-        // Photographers
         if (ev.assignedPhotographers && Array.isArray(ev.assignedPhotographers) && ev.assignedPhotographers.length > 0) {
           ev.assignedPhotographers.forEach((p) => {
             if (!p || !p.email) return;
@@ -270,19 +264,16 @@ export const adminService = {
   async deleteEventAsAdmin(eventId: string): Promise<void> {
     const eventRef = doc(db, 'events', eventId);
     try {
-      // 1. Delete associated photos from root /photos
       const photosSnap = await getDocs(query(collection(db, 'photos'), where('eventId', '==', eventId)));
       for (const d of photosSnap.docs) {
         await deleteDoc(d.ref);
       }
 
-      // 2. Delete associated attendees from root /attendees
       const attSnap = await getDocs(query(collection(db, 'attendees'), where('eventId', '==', eventId)));
       for (const d of attSnap.docs) {
         await deleteDoc(d.ref);
       }
 
-      // 3. Delete event subcollections
       const legacyPhotos = await getDocs(collection(db, 'events', eventId, 'photos'));
       for (const d of legacyPhotos.docs) {
         await deleteDoc(d.ref);
@@ -292,7 +283,6 @@ export const adminService = {
         await deleteDoc(d.ref);
       }
 
-      // 4. Delete event doc
       await deleteDoc(eventRef);
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `events/${eventId}`);

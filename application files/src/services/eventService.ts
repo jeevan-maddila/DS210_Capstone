@@ -40,7 +40,6 @@ function sanitizePayload<T extends Record<string, any>>(obj: T): T {
 }
 
 export const eventService = {
-  // --- EVENTS ---
   async createEvent(eventData: Omit<EventItem, 'id' | 'createdAt'>): Promise<string> {
     const eventId = 'evt_' + Math.random().toString(36).substring(2, 10);
     const eventDocRef = doc(db, 'events', eventId);
@@ -136,25 +135,21 @@ export const eventService = {
     const owned = await getDocs(query(eventsRef, where('ownerUid', '==', photographerUid)));
     owned.forEach(event => matchedMap.set(event.id, event.data() as EventItem));
 
-    // 1. Indexed query by photographer email (fast, single read per assigned event)
     if (photographerEmail) {
       try {
         const qEmail = query(eventsRef, where('photographerEmails', 'array-contains', photographerEmail.toLowerCase()));
         const snapEmail = await getDocs(qEmail);
         snapEmail.forEach((d) => matchedMap.set(d.id, d.data() as EventItem));
       } catch (e) {
-        // continue
       }
     }
 
-    // 2. Indexed query by photographer UID
     if (photographerUid && photographerUid !== 'demo_photo_202') {
       try {
         const qUid = query(eventsRef, where('photographerUids', 'array-contains', photographerUid));
         const snapUid = await getDocs(qUid);
         snapUid.forEach((d) => matchedMap.set(d.id, d.data() as EventItem));
       } catch (e) {
-        // continue
       }
     }
 
@@ -162,7 +157,6 @@ export const eventService = {
       return Array.from(matchedMap.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     }
 
-    // Fallback for demo photographer account or legacy events without array fields (bounded by limit)
     try {
       const snap = await getDocs(query(eventsRef, orderBy('createdAt', 'desc'), limit(30)));
       const matched: EventItem[] = [];
@@ -188,7 +182,6 @@ export const eventService = {
     }
   },
 
-  // --- ATTENDEES (Root Collection & Subcollection Dual-Write) ---
   async submitAttendeeCheckIn(
     eventId: string,
     data: Omit<AttendeeRecord, 'id' | 'eventId' | 'checkedInAt' | 'checkInPhotoPath'>
@@ -216,14 +209,11 @@ export const eventService = {
     const cleanPayload = sanitizePayload(newRecord);
 
     try {
-      // 1. Write to ROOT collection /attendees/{attendeeId}
       await setDoc(doc(db, 'attendees', attendeeId), cleanPayload);
     } catch (err) {
-      // ignore root write if failed, continue to subcollection
     }
 
     try {
-      // 2. Also write to /events/{eventId}/attendees/{attendeeId} for backward compatibility
       await setDoc(doc(db, 'events', eventId, 'attendees', attendeeId), cleanPayload);
       return { attendeeId };
     } catch (err) {
@@ -242,20 +232,16 @@ export const eventService = {
       ...(downloadUrl ? { checkInPhotoUrl: downloadUrl } : {})
     };
 
-    // Update in root attendees
     try {
       await updateDoc(doc(db, 'attendees', attendeeId), updateObj);
     } catch (e) {
-      // non-fatal
     }
 
-    // Update in subcollection
     const attendeeDocRef = doc(db, 'events', eventId, 'attendees', attendeeId);
     await updateDoc(attendeeDocRef, updateObj);
   },
 
   async listEventAttendees(eventId: string): Promise<AttendeeRecord[]> {
-    // 1. Try querying root /attendees where eventId == eventId
     try {
       const rootQ = query(collection(db, 'attendees'), where('eventId', '==', eventId));
       const snap = await getDocs(rootQ);
@@ -265,10 +251,8 @@ export const eventService = {
         return list.sort((a, b) => (b.checkedInAt || '').localeCompare(a.checkedInAt || ''));
       }
     } catch (e) {
-      // root query fallback
     }
 
-    // 2. Fallback to subcollection /events/{eventId}/attendees
     const collRef = collection(db, 'events', eventId, 'attendees');
     try {
       const snap = await getDocs(collRef);
@@ -294,7 +278,6 @@ export const eventService = {
     }
   },
 
-  // --- PHOTOS (Master Top-Level Photos Table + eventId foreign key) ---
   async uploadPhotoFile(
     eventId: string,
     file: File,
@@ -324,7 +307,6 @@ export const eventService = {
     return result.photo as PhotoRecord;
   },
 
-  // Company Owner Master Query: Direct query to /photos table
   async listAllPhotos(): Promise<PhotoRecord[]> {
     try {
       const snap = await getDocs(collection(db, 'photos'));
@@ -339,7 +321,6 @@ export const eventService = {
     }
   },
 
-  // Scoped Event Query: Filter by eventId
   async listPhotographerPhotos(eventId: string, uploaderUid: string): Promise<PhotoRecord[]> {
     const snapshots = await Promise.all([
       getDocs(query(collection(db, 'photos'), where('eventId', '==', eventId), where('uploadedBy', '==', uploaderUid))),
@@ -355,7 +336,6 @@ export const eventService = {
   },
 
   async listEventPhotos(eventId: string): Promise<PhotoRecord[]> {
-    // 1. Primary Query: root /photos where eventId == eventId (single indexed read query)
     try {
       const rootQ = query(collection(db, 'photos'), where('eventId', '==', eventId));
       const snap = await getDocs(rootQ);
@@ -367,7 +347,6 @@ export const eventService = {
         return list.sort((a, b) => (b.uploadedAt || '').localeCompare(a.uploadedAt || ''));
       }
     } catch (e) {
-      // fallback
     }
 
     // 2. Graceful fallback for legacy events only if root query is empty
@@ -391,14 +370,11 @@ export const eventService = {
     photoId: string,
     status: 'pending' | 'processed' | 'flagged'
   ): Promise<void> {
-    // Update root
     try {
       await updateDoc(doc(db, 'photos', photoId), { status });
     } catch (e) {
-      // non-fatal
     }
 
-    // Update subcollection
     const docRef = doc(db, 'events', eventId, 'photos', photoId);
     try {
       await updateDoc(docRef, { status });
@@ -416,7 +392,6 @@ export const eventService = {
     try {
       await updateDoc(doc(db, 'photos', photoId), payload);
     } catch (e) {
-      // non-fatal
     }
 
     const docRef = doc(db, 'events', eventId, 'photos', photoId);
@@ -432,22 +407,17 @@ export const eventService = {
     photoId: string,
     storagePaths?: string | (string | undefined)[]
   ): Promise<void> {
-    // 1. Delete from root /photos/{photoId}
     try {
       await deleteDoc(doc(db, 'photos', photoId));
     } catch (e) {
-      // non-fatal
     }
 
-    // 2. Delete from /events/{eventId}/photos/{photoId}
     const docRef = doc(db, 'events', eventId, 'photos', photoId);
     try {
       await deleteDoc(docRef);
     } catch (err) {
-      // non-fatal
     }
 
-    // 3. Clean up storage paths
     const pathsToDelete: string[] = [];
     if (typeof storagePaths === 'string' && storagePaths) {
       pathsToDelete.push(storagePaths);
@@ -469,7 +439,6 @@ export const eventService = {
             new Promise((_, reject) => setTimeout(() => reject(new Error('Storage timeout')), 2500))
           ]);
         } catch (e) {
-          // ignore
         }
       })
     );
@@ -500,8 +469,6 @@ export const eventService = {
     return { successful, failed };
   },
 
-  // --- DATABASE INITIALIZATION & SCHEMA MATERIALIZATION ---
-  // Guarantees all tables and all variables exist and are visible in GCloud Firestore Console
   async initializeAndSeedDatabase(
     adminUid: string,
     adminEmail: string
@@ -513,14 +480,12 @@ export const eventService = {
     const collectionsInitialized: string[] = [];
     let recordsCount = 0;
 
-    // 1. Materialize /admins collection
     try {
       await setDoc(doc(db, 'admins', adminUid), {
         email: adminEmail,
         role: 'super_admin',
         createdAt: new Date().toISOString()
       });
-      // Also write by email key for simple lookup
       await setDoc(doc(db, 'admins', adminEmail.replace(/[@.]/g, '_')), {
         email: adminEmail,
         role: 'super_admin',
@@ -532,9 +497,7 @@ export const eventService = {
       console.warn('Admins seed error:');
     }
 
-    // 2. Materialize /users collection (Master Users Table)
     try {
-      // Super Admin User
       await setDoc(doc(db, 'users', adminUid), {
         uid: adminUid,
         email: adminEmail,
@@ -545,7 +508,6 @@ export const eventService = {
         createdAt: new Date().toISOString()
       });
 
-      // Sample Event Manager User
       await setDoc(doc(db, 'users', 'mgr_sarah_jenkins'), {
         uid: 'mgr_sarah_jenkins',
         email: 'sarah.jenkins@luminaevents.com',
@@ -556,7 +518,6 @@ export const eventService = {
         createdAt: new Date().toISOString()
       });
 
-      // Sample Photographer User 1
       await setDoc(doc(db, 'users', 'photog_alex_rivera'), {
         uid: 'photog_alex_rivera',
         email: 'alex.photos@lumina.event',
@@ -567,7 +528,6 @@ export const eventService = {
         createdAt: new Date().toISOString()
       });
 
-      // Sample Photographer User 2
       await setDoc(doc(db, 'users', 'photog_elena_rostova'), {
         uid: 'photog_elena_rostova',
         email: 'elena.lens@summit.io',
@@ -584,7 +544,6 @@ export const eventService = {
       console.warn('Users seed error:');
     }
 
-    // 3. Materialize /events collection (Master Events Table)
     const event1Id = 'evt_summit_2026';
     const event2Id = 'evt_gala_2026';
     try {
@@ -650,7 +609,6 @@ export const eventService = {
       console.warn('Events seed error:');
     }
 
-    // 4. Materialize /photos collection (Master Photos Table with eventId/event_id)
     try {
       const samplePhotos = [
         {
@@ -717,9 +675,7 @@ export const eventService = {
       ];
 
       for (const p of samplePhotos) {
-        // Write to root photos table
         await setDoc(doc(db, 'photos', p.id), p);
-        // Also write to subcollection for backward compatibility
         await setDoc(doc(db, 'events', p.eventId, 'photos', p.id), p);
       }
 
@@ -729,7 +685,6 @@ export const eventService = {
       console.warn('Photos seed error:');
     }
 
-    // 5. Materialize /attendees collection (Master Attendees Table with eventId/event_id)
     try {
       const sampleAttendees = [
         {
@@ -792,9 +747,7 @@ export const eventService = {
       ];
 
       for (const a of sampleAttendees) {
-        // Write to root attendees table
         await setDoc(doc(db, 'attendees', a.id), a);
-        // Also write to subcollection for backward compatibility
         await setDoc(doc(db, 'events', a.eventId, 'attendees', a.id), a);
       }
 
@@ -811,13 +764,11 @@ export const eventService = {
     };
   },
 
-  // Completely wipe all events, photos, and attendees to start over
   async wipeAllData(): Promise<{ deletedEvents: number; deletedPhotos: number; deletedAttendees: number }> {
     let deletedPhotos = 0;
     let deletedAttendees = 0;
     let deletedEvents = 0;
 
-    // 1. Delete all root /photos
     try {
       const snap = await getDocs(collection(db, 'photos'));
       for (const d of snap.docs) {
@@ -828,7 +779,6 @@ export const eventService = {
       throw new Error('Could not delete all photo records. The reset may be incomplete.');
     }
 
-    // 2. Delete all root /attendees
     try {
       const snap = await getDocs(collection(db, 'attendees'));
       for (const d of snap.docs) {
@@ -839,7 +789,6 @@ export const eventService = {
       throw new Error('Could not delete all attendee records. The reset may be incomplete.');
     }
 
-    // 3. Delete all events and subcollections
     try {
       const eventsSnap = await getDocs(collection(db, 'events'));
       for (const ev of eventsSnap.docs) {
@@ -863,19 +812,16 @@ export const eventService = {
     return { deletedEvents, deletedPhotos, deletedAttendees };
   },
 
-  // Wipe and reset demo from scratch
   async resetDemoToScratch(adminUid: string, adminEmail: string) {
     await this.wipeAllData();
     return await this.initializeAndSeedDatabase(adminUid, adminEmail);
   },
 
-  // Seed sample event if manager empty
   async seedSampleEventIfEmpty(ownerUid: string): Promise<EventItem | null> {
     try {
       const existing = await this.listManagerEvents(ownerUid);
       if (existing.length > 0) return existing[0];
     } catch (e) {
-      // ignore
     }
 
     const sampleEvent: Omit<EventItem, 'id' | 'createdAt'> = {

@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-# ==============================================================================
 # Google Cloud Setup: GCS Bucket Notifications -> Pub/Sub -> Eventarc -> Cloud Workflows -> Cloud Run Jobs
-# Project: mids-capstone-ajt
-# Job 1:   embed-checkins (Check-In Face Vectorizer)
-# Job 2:   match-photos   (Photographer Face Matcher & Privacy Redactor)
-# ==============================================================================
 
 PROJECT_ID="${GCP_PROJECT_ID:-mids-capstone-ajt}"
 REGION="${GCP_REGION:-us-east1}"
@@ -19,10 +14,8 @@ echo "  Region:      ${REGION}"
 echo "  Service Acc: ${SERVICE_ACCOUNT}"
 echo "=================================================================="
 
-# 1. Set project
 gcloud config set project "${PROJECT_ID}"
 
-# 2. Detect or Validate Storage Bucket
 echo ""
 echo "[1/7] Discovering active Cloud Storage bucket..."
 if [ -n "${STORAGE_BUCKET}" ] && gcloud storage buckets describe "gs://${STORAGE_BUCKET#gs://}" &>/dev/null; then
@@ -45,7 +38,6 @@ else
   fi
 fi
 
-# 3. Enable necessary GCP APIs
 echo ""
 echo "[2/7] Enabling GCP APIs..."
 gcloud services enable \
@@ -58,7 +50,6 @@ gcloud services enable \
   storage.googleapis.com \
   cloudbuild.googleapis.com
 
-# 4. Create and Provision Service Accounts & Identities
 echo ""
 echo "[3/7] Configuring Service Accounts and IAM permissions..."
 
@@ -95,7 +86,6 @@ for ROLE in \
     --condition=None || true
 done
 
-# 5. Create Pub/Sub Topics
 echo ""
 echo "[4/7] Creating Pub/Sub Topics..."
 gcloud pubsub topics create checkin-upload-events 2>/dev/null || true
@@ -111,7 +101,6 @@ if [ -n "${GCS_SERVICE_ACCOUNT}" ]; then
     --role="roles/pubsub.publisher" || true
 fi
 
-# 6. Configure Cloud Storage Bucket Notifications with prefix filters
 echo ""
 echo "[5/7] Configuring GCS Bucket Notifications with prefix filters on gs://${BUCKET_NAME}..."
 
@@ -140,7 +129,6 @@ else
   echo "Skipped notification creation. Please check the bucket name and re-run step 5."
 fi
 
-# 7. Deploy Cloud Workflows (Orchestrators for Cloud Run Jobs)
 echo ""
 echo "[6/7] Deploying Cloud Workflows..."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -156,7 +144,6 @@ gcloud workflows deploy trigger-match-photos \
   --location="${REGION}" \
   --service-account="${SERVICE_ACCOUNT}"
 
-# 8. Create Eventarc Triggers routing Pub/Sub -> Cloud Workflows
 echo ""
 echo "[7/7] Creating Eventarc Triggers targeting Cloud Workflows..."
 

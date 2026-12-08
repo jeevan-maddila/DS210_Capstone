@@ -2,8 +2,6 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 
-// Bundle local server modules, leaving runtime npm dependencies external.
-// Folding this branch removes Vite from the production server entirely.
 const result = await build({
   entryPoints: ['server.ts'],
   outfile: 'server.js',

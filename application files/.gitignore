@@ -4,3 +4,6 @@ server.js
 node_modules/
 .tools/
 .npm-cache/
+
+# Local historical files.
+/archive/

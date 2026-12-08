@@ -39,6 +39,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { eventService } from '../../services/eventService';
 import { thumbnailPosition } from '../../lib/thumbnail';
+import { DEFAULT_MARKETING_CHANNELS, marketingChannelsForPhoto, type MarketingVariant } from '../../lib/marketing';
+import { downloadMarketingPhotos } from '../../services/marketingService';
 import { invitationService } from '../../services/invitationService';
 import { galleryService } from '../../services/galleryService';
 import { FaceReplacement } from './FaceReplacement';
@@ -63,12 +65,10 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [loadingEvents, setLoadingEvents] = useState(true);
 
-  // Event Data State
   const [attendees, setAttendees] = useState<AttendeeRecord[]>([]);
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
 
-  // Create / Edit Event Modal
   const [isEventModalOpen, setIsEventModalOpen] = useState(createOnOpen);
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
   const [formName, setFormName] = useState('');
@@ -89,12 +89,10 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
   const [newChannelInput, setNewChannelInput] = useState('');
   const [savingEvent, setSavingEvent] = useState(false);
 
-  // Photographer Invite Modal / Form
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitingPhotographer, setInvitingPhotographer] = useState(false);
   const [invitedPhotographerEmail, setInvitedPhotographerEmail] = useState<string | null>(null);
 
-  // Attendee View Filtering & Sorting
   const [attendeeSearch, setAttendeeSearch] = useState('');
   const [attendeeTicketFilter, setAttendeeTicketFilter] = useState('ALL');
   const [attendeeConsentFilter, setAttendeeConsentFilter] = useState('ALL');
@@ -104,35 +102,31 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
   const [expandedAttendeeId, setExpandedAttendeeId] = useState<string | null>(null);
   const [previewAttendeePhoto, setPreviewAttendeePhoto] = useState<AttendeeRecord | null>(null);
 
-  // Gallery View Filtering & Sorting
   const [gallerySearchAttendee, setGallerySearchAttendee] = useState('');
   const [galleryStatusFilter, setGalleryStatusFilter] = useState<'ALL' | 'processed' | 'flagged'>('ALL');
   const [galleryChannelFilter, setGalleryChannelFilter] = useState('ALL');
+  const [downloadVariant, setDownloadVariant] = useState<MarketingVariant>('redacted');
+  const [downloadingMarketing, setDownloadingMarketing] = useState(false);
   const [gallerySortMode, setGallerySortMode] = useState<
     'newest' | 'oldest' | 'channel-asc' | 'channel-desc' | 'most-channels' | 'most-matched' | 'most-blurred'
   >('newest');
   const [activeLightboxPhoto, setActiveLightboxPhoto] = useState<PhotoRecord | null>(null);
 
-  // QR Code preview modal
   const [showQrModal, setShowQrModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Photo Delete Confirmation Modal State
   const [deleteConfirmPhoto, setDeleteConfirmPhoto] = useState<PhotoRecord | null>(null);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [deletePhotoError, setDeletePhotoError] = useState<string | null>(null);
 
-  // Bulk Photo Delete State
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(new Set());
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ current: 0, total: 0 });
 
-  // Photographer Remove Confirmation Modal State
   const [photographerToRemove, setPhotographerToRemove] = useState<string | null>(null);
   const [removingPhotographer, setRemovingPhotographer] = useState(false);
 
-  // In-app toast notification state (replaces window.alert)
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -153,7 +147,7 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
       setShowReleaseGalleryModal(false);
       if (result.failed > 0) {
         showToast(
-          `Sent ${result.sent} gallery email(s); ${result.failed} failed. Use Release again to retry failed deliveries.`,
+          `Sent ${result.sent} gallery email(s); ${result.failed} failed. ${result.deliveryError || 'Use Release again to retry failed deliveries.'}`,
           'error'
         );
       } else if (result.sent === 0 && result.skipped > 0) {
@@ -165,13 +159,12 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         );
       }
     } catch (err: any) {
-      showToast('Could not release galleries. Check delivery status and try again.', 'error');
+      showToast(err instanceof Error ? err.message : 'Could not release galleries. Check delivery status and try again.', 'error');
     } finally {
       setReleasingGalleries(false);
     }
   };
 
-  // Load events
   const loadEvents = async () => {
     if (!user) return;
     if (createOnOpen) { setLoadingEvents(false); return; }
@@ -196,10 +189,8 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     loadEvents();
   }, [user, initialEventId, isSuperAdmin, createOnOpen]);
 
-  // In-memory cache for event details (attendees and photos) to avoid redundant Firestore reads
   const eventDetailsCache = useRef<Map<string, { attendees: AttendeeRecord[]; photos: PhotoRecord[]; cachedAt: number }>>(new Map());
 
-  // Load event details (attendees and photos) when selectedEvent changes
   const loadDetails = async (eventId: string, forceRefresh = false) => {
     const cached = eventDetailsCache.current.get(eventId);
     const now = Date.now();
@@ -238,11 +229,17 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     }
   }, [selectedEventId]);
 
+  useEffect(() => {
+    setSelectedPhotoIds(new Set());
+    setGalleryChannelFilter('ALL');
+    setGallerySearchAttendee('');
+    setGalleryStatusFilter('ALL');
+  }, [selectedEventId]);
+
   const activeEvent = useMemo(() => {
     return events.find((e) => e.id === selectedEventId) || null;
   }, [events, selectedEventId]);
 
-  // Real-time counts
   const counts = useMemo(() => {
     const attendeesCount = attendees.length;
     const photosCount = photos.length;
@@ -254,7 +251,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     };
   }, [attendees, photos]);
 
-  // Check-In URL
   const checkInUrl = useMemo(() => {
     if (!selectedEventId) return '';
     const origin = window.location.origin;
@@ -267,7 +263,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  // Open Create Event Modal
   const handleOpenCreateModal = () => {
     setModalMode('create');
     setFormName('');
@@ -300,7 +295,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     if (createOnOpen && modalMode === 'create') onCancelCreate?.();
   };
 
-  // Open Edit Event Modal
   const handleOpenEditModal = () => {
     if (!activeEvent) return;
     setModalMode('edit');
@@ -319,7 +313,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     setIsEventModalOpen(true);
   };
 
-  // Save Event
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !formName.trim() || !formDate.trim()) return;
@@ -367,7 +360,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     }
   };
 
-  // Assign Photographer
   const handleInvitePhotographer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeEvent || !inviteEmail.trim()) return;
@@ -427,7 +419,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     }
   };
 
-  // Export Attendees to CSV
   const handleExportCSV = () => {
     if (!attendees.length || !activeEvent) {
       showToast('No attendees to export.', 'info');
@@ -484,7 +475,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     document.body.removeChild(link);
   };
 
-  // Filtered & Sorted Attendees
   const filteredAttendees = useMemo(() => {
     return attendees
       .filter((a) => {
@@ -526,10 +516,40 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     attendeeSortOrder
   ]);
 
-  // Pending / Processed Photo & Attendee Partitions
   const pendingPhotos = useMemo(() => photos.filter((p) => p.status === 'pending'), [photos]);
   const reviewPhotos = useMemo(() => photos.filter((p) => p.status === 'needs_review'), [photos]);
-  const processedPhotos = useMemo(() => photos.filter((p) => p.status === 'processed' || p.status === 'flagged'), [photos]);
+  const channelOptions = activeEvent?.marketingChannels ?? DEFAULT_MARKETING_CHANNELS;
+  const processedPhotos = useMemo(() => photos
+    .filter(p => p.status === 'processed' || p.status === 'flagged')
+    .map(p => ({ ...p, allowedMarketingChannels: marketingChannelsForPhoto(p, attendees, channelOptions) })),
+    [photos, attendees, activeEvent]);
+  const changeGalleryChannel = (channel: string) => {
+    setGalleryChannelFilter(channel);
+    setSelectedPhotoIds(new Set());
+  };
+  const openMarketing = () => {
+    setActiveTab('gallery');
+    changeGalleryChannel('ANY_CLEARED');
+    setGalleryStatusFilter('processed');
+    setGallerySearchAttendee('');
+  };
+  const handleMarketingDownload = async (ids: string[]) => {
+    if (!selectedEventId || downloadingMarketing) return;
+    if (!channelOptions.includes(galleryChannelFilter)) {
+      showToast('Choose a specific marketing channel before downloading.', 'info');
+      return;
+    }
+    if (!ids.length || ids.length > 200) {
+      showToast('Select between 1 and 200 eligible photos per download.', 'info');
+      return;
+    }
+    setDownloadingMarketing(true);
+    try {
+      await downloadMarketingPhotos(selectedEventId, galleryChannelFilter, downloadVariant, ids);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'The download failed.', 'error');
+    } finally { setDownloadingMarketing(false); }
+  };
   const galleryRecipientCount = useMemo(() => {
     const matchedAttendeeIds = new Set(
       photos
@@ -545,9 +565,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     [attendees]
   );
 
-  // Filtered & Sorted Photos for Event Manager Portal
-  // CRITICAL REQUIREMENT: The manager portal MUST NOT have access to raw_photos that haven't been processed!
-  // Only privacy-cleared processed photos (with non-consenting faces redacted) are accessible to the manager.
   const filteredPhotos = useMemo(() => {
     return processedPhotos
       .filter((p) => {
@@ -558,11 +575,9 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
             Array.isArray(p.matchedAttendees) &&
             p.matchedAttendees.some((name) => typeof name === 'string' && name.toLowerCase().includes(gq)));
 
-        // Filter by processed / flagged status
         const matchesStatus =
           galleryStatusFilter === 'ALL' || p.status === galleryStatusFilter;
 
-        // Filter by marketing channel
         const matchesChannel =
           galleryChannelFilter === 'ALL' ||
           (galleryChannelFilter === 'ANY_CLEARED' && (p.allowedMarketingChannels && p.allowedMarketingChannels.length > 0)) ||
@@ -571,7 +586,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         return matchesAttendee && matchesStatus && matchesChannel;
       })
       .sort((a, b) => {
-        // Sort by Marketing Channel A-Z or Z-A
         if (gallerySortMode === 'channel-asc' || gallerySortMode === 'channel-desc') {
           const chanA = (a.allowedMarketingChannels?.[0] || 'ZZZ').toLowerCase();
           const chanB = (b.allowedMarketingChannels?.[0] || 'ZZZ').toLowerCase();
@@ -580,35 +594,30 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
           return 0;
         }
 
-        // Sort by number of cleared marketing channels
         if (gallerySortMode === 'most-channels') {
           const countA = a.allowedMarketingChannels?.length || 0;
           const countB = b.allowedMarketingChannels?.length || 0;
           return countB - countA;
         }
 
-        // Sort by number of matched attendees
         if (gallerySortMode === 'most-matched') {
           const countA = a.matchedAttendees?.length || 0;
           const countB = b.matchedAttendees?.length || 0;
           return countB - countA;
         }
 
-        // Sort by number of blurred bystander faces (redactions)
         if (gallerySortMode === 'most-blurred') {
           const countA = a.blurredFaceCount || 0;
           const countB = b.blurredFaceCount || 0;
           return countB - countA;
         }
 
-        // Default chronological sorting (processed timestamp or uploaded timestamp)
         const dateA = a.processedAt ? new Date(a.processedAt).getTime() : a.uploadedAt ? new Date(a.uploadedAt).getTime() : 0;
         const dateB = b.processedAt ? new Date(b.processedAt).getTime() : b.uploadedAt ? new Date(b.uploadedAt).getTime() : 0;
         return gallerySortMode === 'oldest' ? dateA - dateB : dateB - dateA;
       });
   }, [processedPhotos, gallerySearchAttendee, galleryStatusFilter, galleryChannelFilter, gallerySortMode]);
 
-  // Photo actions
   const handleTogglePhotoFlag = async (photo: PhotoRecord) => {
     if (!activeEvent) return;
     const nextStatus = photo.status === 'flagged' ? 'processed' : 'flagged';
@@ -661,7 +670,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
     }
   };
 
-  // Bulk Selection Handlers
   const togglePhotoSelection = (photoId: string) => {
     setSelectedPhotoIds((prev) => {
       const next = new Set(prev);
@@ -718,7 +726,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
       {!createOnOpen && <>
-      {/* Top Banner */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between flex-wrap gap-4">
           <div className="flex items-center gap-3">
@@ -739,7 +746,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
-            {/* Create Event Button */}
 
             <button
               onClick={handleOpenCreateModal}
@@ -753,7 +759,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Events Selector Header Bar */}
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 overflow-x-auto max-w-full pb-1 sm:pb-0">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">
@@ -802,8 +807,7 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
 
         {activeEvent ? (
           <>
-            {/* Event Summary Dashboard Header with Counts */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
               <div className="md:col-span-1 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                 <div className="text-xs uppercase font-bold tracking-wider text-slate-400 mb-1">
                   Active Event
@@ -825,7 +829,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Count: Attendees Checked In */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <div className="text-xs uppercase font-bold tracking-wider text-slate-400">
@@ -843,7 +846,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Count: Photos Uploaded */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <div className="text-xs uppercase font-bold tracking-wider text-slate-400">
@@ -861,7 +863,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Count: Photos Processed */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <div className="text-xs uppercase font-bold tracking-wider text-slate-400">
@@ -878,9 +879,14 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
               </div>
+            <button type="button" onClick={openMarketing}
+              className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs text-left hover:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500">
+              <div className="text-xs uppercase font-bold tracking-wider text-slate-500">Marketing Consent</div>
+              <div className="text-2xl font-black text-slate-900 mt-1">{processedPhotos.filter(p => p.allowedMarketingChannels.length > 0).length}</div>
+              <div className="text-[11px] text-indigo-600 mt-1">Filter and download cleared photos →</div>
+            </button>
             </div>
 
-            {/* Check-In Link Quick Share Box */}
             <div className="bg-gradient-to-r from-indigo-900 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 text-xs font-semibold uppercase tracking-wider mb-1.5">
@@ -918,7 +924,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
               </div>
             </div>
 
-            {/* Navigation Tabs */}
             <div className="flex items-center justify-between border-b border-slate-200 flex-wrap gap-2">
               <div className="flex items-center gap-1">
                 <button
@@ -964,10 +969,8 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
               </button>
             </div>
 
-            {/* TAB 1: OVERVIEW & PHOTOGRAPHERS */}
             {activeTab === 'overview' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Event Configuration Summary */}
                 <div className="lg:col-span-1 space-y-6">
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                     <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
@@ -1040,7 +1043,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                   </div>
                 </div>
 
-                {/* Photographer Management */}
                 <div className="lg:col-span-2 space-y-6">
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                     <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
@@ -1054,7 +1056,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       </div>
                     </div>
 
-                    {/* Invite Form */}
                     <form onSubmit={handleInvitePhotographer} className="flex gap-2 mb-6">
                       <div className="relative flex-1">
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -1077,7 +1078,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       </button>
                     </form>
 
-                    {/* Invitation delivery feedback */}
                     {invitedPhotographerEmail && (
                       <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-2">
                         <div className="font-semibold flex items-center gap-1.5 text-emerald-800">
@@ -1091,7 +1091,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       </div>
                     )}
 
-                    {/* Assigned List */}
                     <div className="space-y-2.5">
                       {(!activeEvent.assignedPhotographers ||
                         activeEvent.assignedPhotographers.length === 0) ? (
@@ -1144,13 +1143,10 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
               </div>
             )}
 
-            {/* TAB 2: ATTENDEE VIEW */}
             {activeTab === 'attendees' && (
               <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-5">
-                {/* Header Controls & Filters */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
-                    {/* Search */}
                     <div className="relative min-w-[200px]">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                       <input
@@ -1162,7 +1158,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       />
                     </div>
 
-                    {/* Filter Ticket */}
                     <select
                       value={attendeeTicketFilter}
                       onChange={(e) => setAttendeeTicketFilter(e.target.value)}
@@ -1176,7 +1171,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       ))}
                     </select>
 
-                    {/* Filter Photo Consent */}
                     <select
                       value={attendeeConsentFilter}
                       onChange={(e) => setAttendeeConsentFilter(e.target.value)}
@@ -1187,7 +1181,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       <option value="NO">Photo Consent: No</option>
                     </select>
 
-                    {/* Filter Marketing Channel */}
                     <select
                       value={attendeeChannelFilter}
                       onChange={(e) => setAttendeeChannelFilter(e.target.value)}
@@ -1220,7 +1213,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                   </div>
                 </div>
 
-                {/* Table */}
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
@@ -1381,7 +1373,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                                 </td>
                               </tr>
 
-                              {/* Expandable row showing full preferences */}
                               {isExpanded && (
                                 <tr className="bg-slate-50/50">
                                   <td colSpan={8} className="p-4 border-t border-slate-100">
@@ -1473,7 +1464,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
               </div>
             )}
 
-            {/* TAB 3: PHOTO GALLERY VIEW */}
             {activeTab === 'gallery' && (
               <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
                 <div className="p-5 rounded-2xl bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-4 shadow-sm">
@@ -1505,7 +1495,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                   </div>
                 </div>
 
-                {/* Processing summary; review and pending photos are not included in the gallery. */}
                 {photos.length > 0 && (
                   <div className="p-4.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
                     <div className="flex items-center gap-3 min-w-[280px]">
@@ -1537,10 +1526,8 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                   </div>
                 )}
 
-                {/* Filter & Sort Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
-                    {/* Search by Matched Attendee Name */}
                     <div className="relative min-w-[200px]">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                       <input
@@ -1552,7 +1539,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       />
                     </div>
 
-                    {/* Filter Status (Processed vs Flagged only - raw photos are inaccessible) */}
                     <select
                       value={galleryStatusFilter}
                       onChange={(e) => setGalleryStatusFilter(e.target.value as any)}
@@ -1567,23 +1553,17 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       </option>
                     </select>
 
-                    {/* Filter by Marketing Channel */}
                     <div className="flex items-center gap-1.5">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Channel:</span>
                       <select
                         value={galleryChannelFilter}
-                        onChange={(e) => setGalleryChannelFilter(e.target.value)}
+                        onChange={(e) => changeGalleryChannel(e.target.value)}
+                        aria-label="Marketing channel"
                         className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                       >
                         <option value="ALL">All Channels</option>
                         <option value="ANY_CLEARED">Any Cleared Channel</option>
-                        {(activeEvent.marketingChannels || [
-                          'Instagram',
-                          'Facebook',
-                          'LinkedIn',
-                          'X (Twitter)',
-                          'Event Website & Press Releases'
-                        ]).map((c) => (
+                        {channelOptions.map((c) => (
                           <option key={c} value={c}>
                             Allows: {c}
                           </option>
@@ -1591,7 +1571,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                       </select>
                     </div>
 
-                    {/* Option to Sort by Marketing Channel & Attributes */}
                     <div className="flex items-center gap-1.5">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sort:</span>
                       <select
@@ -1649,7 +1628,29 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                   </div>
                 </div>
 
-                {/* Photos Grid */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <p className="text-xs text-slate-600">Choose a marketing channel to download photos cleared for that channel. Downloads use processed images only. Select AI replacements after reviewing the generated faces.</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="text-xs font-semibold text-slate-700">Image version
+                      <select aria-label="Download image version" value={downloadVariant} onChange={e => setDownloadVariant(e.target.value as MarketingVariant)}
+                        className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-800">
+                        <option value="redacted">Blurred / redacted</option>
+                        <option value="ai">AI-generated replacements</option>
+                      </select>
+                    </label>
+                    <button type="button" disabled={downloadingMarketing || !channelOptions.includes(galleryChannelFilter) || !filteredPhotos.length}
+                      onClick={() => handleMarketingDownload(filteredPhotos.map(p => p.id))}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                      {downloadingMarketing ? 'Preparing download…' : `Download filtered (${filteredPhotos.length})`}
+                    </button>
+                    <button type="button" disabled={downloadingMarketing || !channelOptions.includes(galleryChannelFilter) || !filteredPhotos.some(p => selectedPhotoIds.has(p.id))}
+                      onClick={() => handleMarketingDownload(filteredPhotos.filter(p => selectedPhotoIds.has(p.id)).map(p => p.id))}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                      Download selected ({filteredPhotos.filter(p => selectedPhotoIds.has(p.id)).length})
+                    </button>
+                  </div>
+                </div>
+
                 {filteredPhotos.length === 0 ? (
                   <div className="py-16 text-center border border-dashed border-slate-200 rounded-2xl">
                     <ImageIcon className="w-12 h-12 text-slate-300 mx-auto mb-2" />
@@ -1674,17 +1675,15 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                           }`}
                           onClick={() => setActiveLightboxPhoto(photo)}
                         >
-                          {/* Thumbnail: ALWAYS uses clearedDownloadUrl to guarantee raw non-consenting faces are hidden */}
                           <div className="relative aspect-video bg-slate-900 overflow-hidden">
                             <img
-                              src={photo.clearedDownloadUrl || photo.downloadUrl}
+                              src={photo.clearedDownloadUrl}
                               alt={photo.fileName}
                               loading="lazy"
                               style={{ objectPosition: thumbnailPosition(photo) }}
                               className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                             />
 
-                            {/* Selection Checkbox */}
                             <div
                               className="absolute top-2 left-2 z-10"
                               onClick={(e) => {
@@ -1707,7 +1706,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                               </div>
                             </div>
 
-                            {/* Privacy Badges Overlay */}
                             <div className="absolute top-2 left-10 flex flex-col gap-1">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
@@ -1725,7 +1723,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                               )}
                             </div>
 
-                            {/* Quick Actions (Flag & Delete) */}
                             <div
                               className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition z-10"
                               onClick={(e) => e.stopPropagation()}
@@ -1749,7 +1746,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                             </div>
                           </div>
 
-                        {/* Card Info */}
                         <div className="p-3 flex-1 flex flex-col justify-between text-xs space-y-2">
                           <div>
                             <div className="font-semibold text-slate-800 truncate" title={photo.fileName}>
@@ -1763,7 +1759,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                                 : ''}
                             </div>
 
-                            {/* Allowed Marketing Channels Badges */}
                             {photo.allowedMarketingChannels && photo.allowedMarketingChannels.length > 0 && (
                               <div className="flex flex-wrap gap-1 mt-2">
                                 {photo.allowedMarketingChannels.map((c) => (
@@ -1780,7 +1775,10 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                           </div>
 
                           {photo.status === 'processed' && photo.hasBlurredFaces && photo.clearedDownloadUrl && (
-                            <FaceReplacement key={`${photo.id}-${photo.processedAt}`} photo={photo} />
+                            <FaceReplacement key={`${photo.id}-${photo.processedAt}`} photo={photo} onGenerated={url => {
+                              setPhotos(current => current.map(p => p.id === photo.id ? { ...p, aiReplacementUrl: url } : p));
+                              if (selectedEventId) eventDetailsCache.current.delete(selectedEventId);
+                            }} />
                           )}
                           <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px]">
                             <span className="text-slate-500 font-medium truncate max-w-[140px]">
@@ -1790,7 +1788,9 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                                 ? 'Bystanders blurred'
                                 : 'Processed'}
                             </span>
-                            <span className="text-indigo-600 group-hover:underline">View</span>
+                            <button type="button" disabled={downloadingMarketing || !channelOptions.includes(galleryChannelFilter) || photo.status !== 'processed'}
+                              onClick={e => { e.stopPropagation(); handleMarketingDownload([photo.id]); }}
+                              className="text-indigo-600 font-semibold disabled:opacity-50" title="Download for the selected marketing channel">Download</button>
                           </div>
                         </div>
                       </div>
@@ -1819,7 +1819,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
       </main>
       </>}
 
-      {/* CREATE / EDIT EVENT MODAL */}
       {isEventModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8">
@@ -1878,7 +1877,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Ticket Types Config */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Ticket Types / Tiers
@@ -1925,7 +1923,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Sessions Config */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Breakout Sessions
@@ -1970,7 +1967,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Custom Fields (Up to 5) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-slate-700">
@@ -2035,7 +2031,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Marketing Channels Config */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Photo Marketing & Publication Channels
@@ -2107,7 +2102,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* QR CODE MODAL */}
       {showQrModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-slate-200">
@@ -2134,14 +2128,12 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* PHOTO LIGHTBOX MODAL */}
       {activeLightboxPhoto && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 text-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl border border-slate-800 flex flex-col md:flex-row max-h-[90vh]">
-            {/* Image display - always uses cleared/redacted version */}
             <div className="md:w-3/5 bg-black flex flex-col items-center justify-center relative p-2 min-h-[320px]">
               <img
-                src={activeLightboxPhoto.clearedDownloadUrl || activeLightboxPhoto.downloadUrl}
+                src={activeLightboxPhoto.clearedDownloadUrl}
                 alt={activeLightboxPhoto.fileName}
                 className="max-w-full max-h-[75vh] object-contain rounded-lg"
               />
@@ -2153,7 +2145,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
               )}
             </div>
 
-            {/* Sidebar Details */}
             <div className="md:w-2/5 p-6 flex flex-col justify-between text-xs space-y-4 overflow-y-auto max-h-[90vh]">
               <div>
                 <div className="flex items-center justify-between pb-3 border-b border-slate-800">
@@ -2181,7 +2172,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                     </span>
                   </div>
 
-                  {/* Privacy & Clearance Status */}
                   <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-300 font-semibold flex items-center gap-1">
@@ -2206,7 +2196,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                     </div>
                   </div>
 
-                  {/* Cleared Marketing Publication Channels */}
                   <div>
                     <span className="text-slate-400 block text-[11px] mb-1.5 font-medium">
                       Cleared Marketing Channels ({activeLightboxPhoto.allowedMarketingChannels?.length || 0}):
@@ -2230,7 +2219,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                     )}
                   </div>
 
-                  {/* Matched Attendees List */}
                   <div>
                     <span className="text-slate-400 block text-[11px] mb-1">
                       Matched Consented Attendees
@@ -2272,7 +2260,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Actions */}
               <div className="space-y-2 pt-4 border-t border-slate-800">
                 <div className="flex gap-2">
                   <button
@@ -2298,7 +2285,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
 
 
 
-      {/* RELEASE ATTENDEE GALLERIES CONFIRMATION */}
       {showReleaseGalleryModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
@@ -2345,7 +2331,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* ATTENDEE PHOTO PREVIEW MODAL */}
       {previewAttendeePhoto && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-xl border border-slate-200">
@@ -2386,7 +2371,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* DELETE PHOTO CONFIRMATION MODAL */}
       {deleteConfirmPhoto && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
@@ -2442,7 +2426,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* BULK DELETE CONFIRMATION MODAL */}
       {showBulkDeleteModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
@@ -2508,7 +2491,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* REMOVE PHOTOGRAPHER CONFIRMATION MODAL */}
       {photographerToRemove && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
@@ -2549,7 +2531,6 @@ export const EventManagerPortal: React.FC<EventManagerPortalProps> = ({
         </div>
       )}
 
-      {/* IN-APP TOAST NOTIFICATION */}
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 animate-in slide-in-from-bottom-3 duration-200 max-w-md">
           <div

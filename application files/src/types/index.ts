@@ -91,7 +91,7 @@ export interface PhotoRecord {
   clearedStoragePath?: string; // Path to privacy-cleared marketing image
   clearedDownloadUrl?: string; // Direct URL to privacy-cleared marketing image
   allowedMarketingChannels?: string[]; // Marketing channels cleared for this photo
-  rawStoragePath?: string; // Restricted original image preserved for Task 3 AI faces upgrade
+  rawStoragePath?: string; // Original image Storage path
   hasBlurredFaces?: boolean;
   blurredFaceCount?: number;
   blurredFaceRegions?: { box: [number, number, number, number] }[];

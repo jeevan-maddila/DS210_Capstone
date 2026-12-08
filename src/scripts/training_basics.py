@@ -1,13 +1,7 @@
-"""Teaching example: a small face classifier and a PyTorch training loop.
+"""Train a small face classifier on RGB batches shaped (N, 3, 112, 112).
 
-Requires PyTorch. Call train_baseline with prepared train/validation DataLoaders.
-Each batch must contain float RGB images shaped [N, 3, 112, 112], normalized
-to [-1, 1], and int64 labels mapped to 0..num_classes-1.
-
-Validation here measures classification of NEW IMAGES of TRAINING identities.
-It is a debugging baseline, not verification on unseen people. Reserve separate
-identities for later embedding-based validation and final testing.
-"""
+Inputs are normalized to [-1, 1] with contiguous integer labels. Validation
+uses separate images of the training identities and measures classification."""
 
 from pathlib import Path
 
@@ -16,7 +10,7 @@ from torch import nn
 
 
 class SmallFaceClassifier(nn.Module):
-    """Small educational CNN; not an ArcFace model or a production recognizer."""
+    """Small convolutional classifier for training examples."""
 
     def __init__(self, num_classes):
         super().__init__()

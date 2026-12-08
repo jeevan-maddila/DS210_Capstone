@@ -99,7 +99,7 @@ async function sendInvitationEmail(
   }
 
   if (!/^re_[A-Za-z0-9_-]+$/.test(config.resendApiKey)) {
-    throw new UserFacingError('RESEND_API_KEY is malformed. Put only the Resend API key on one line in .env.local, then restart the server.');
+    throw new UserFacingError('RESEND_API_KEY is malformed. Set only the raw Resend API key, without quotes, in the running server environment.');
   }
 
   const safeEventName = escapeHtml(eventName);
@@ -185,9 +185,6 @@ export function registerInvitationRoutes(app: Express, config: InvitationConfig)
         return res.status(409).json({ error: 'This photographer is already assigned to the event.' });
       }
 
-      // Remove records created by the old unsigned-link flow before issuing a
-      // secure invitation. Pending users must not gain access through an email
-      // stored directly on the public event document.
       const legacyPendingAssignments = activePhotographers.filter(
         (photographer) =>
           normalizeEmail(photographer.email) === email && photographer.inviteStatus === 'pending'

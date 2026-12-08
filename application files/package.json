@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test:accounts": "node tests/adminAccounts.test.mjs",
     "test:production": "node tests/production.test.mjs",
-    "test:uploads": "node tests/uploadsAndAccess.test.mjs"
+    "test:uploads": "node tests/uploadsAndAccess.test.mjs",
+    "test:marketing": "node tests/marketingDownloads.test.mjs"
   },
   "dependencies": {
     "@google/genai": "2.31.0",

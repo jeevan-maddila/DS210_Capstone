@@ -16,6 +16,7 @@ export interface AttendeeGallery {
 }
 
 export interface GalleryReleaseResult {
+  deliveryError?: string;
   eligible: number;
   failed: number;
   sent: number;

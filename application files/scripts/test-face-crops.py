@@ -1,8 +1,4 @@
-"""Standalone crop -> Gemini -> feathered composite experiment.
-
-Run with the repository .venv Python. --prepare-only makes crops/masks without API calls.
-Coordinates are manually selected on the blurred input, not detected or inferred identities.
-"""
+"""Generate and composite face patches from manually selected image regions."""
 import argparse
 import json
 from pathlib import Path

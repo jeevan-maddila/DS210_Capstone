@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
 set -e
 
-# ==============================================================================
-# Deploy Cloud Run Jobs 1 and 2
-# Project:  mids-capstone-ajt
-# Region:   us-east1
-# Job 1:    embed-checkins (Check-In Face Vectorizer)
-# Job 2:    match-photos   (Photographer Face Matcher & Privacy Redactor)
-# ==============================================================================
 
 PROJECT_ID="${GCP_PROJECT_ID:-mids-capstone-ajt}"
 REGION="${GCP_REGION:-us-east1}"
@@ -68,7 +61,6 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# [3/4] Build and Deploy Job 1: Check-in Embedder
 echo ""
 echo "[Step 3/4] Building and Deploying Job 1: embed-checkins..."
 cd "${SCRIPT_DIR}/embed_checkin_photos"
@@ -88,7 +80,6 @@ gcloud run jobs deploy embed-checkins \
   --task-timeout 15m \
   --set-env-vars "GCP_PROJECT_ID=${PROJECT_ID},STORAGE_BUCKET=${BUCKET_NAME},FIRESTORE_DATABASE_ID=${DATABASE_ID}"
 
-# [3/3] Build and Deploy Job 2: Photographer Matcher & Redactor
 echo ""
 echo "[Step 3/3] Building and Deploying Job 2: match-photos..."
 cd "${SCRIPT_DIR}/match_and_redact_photos"

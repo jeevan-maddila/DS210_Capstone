@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -e
 
-# Configuration
 PROJECT_ID="${GCP_PROJECT_ID:-mids-capstone-ajt}"
 REGION="${GCP_REGION:-us-east1}"
 JOB_NAME="embed-checkins"
@@ -17,14 +16,12 @@ echo "  Image:     ${IMAGE_TAG}"
 echo "  Firestore: ${DATABASE_ID}"
 echo "==================================================================="
 
-# Verify gcloud CLI is available
 if ! command -v gcloud &> /dev/null; then
   echo "Error: gcloud CLI is not installed or not in PATH."
   echo "Please install Google Cloud SDK: https://cloud.google.com/sdk/docs/install"
   exit 1
 fi
 
-# Ensure project context is set
 gcloud config set project "${PROJECT_ID}"
 
 echo ""

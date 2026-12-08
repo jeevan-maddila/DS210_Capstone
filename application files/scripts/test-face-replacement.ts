@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url));
-// Load a local key without exposing it in browser code or logs.
 config({ path: path.join(appDirectory, '.env.local'), quiet: true });
 
 /** Standalone experiment. Input must already have the target faces blurred.
@@ -48,7 +47,6 @@ export async function generateFakeFaces(
   const extensions: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
   const extension = extensions[result.mimeType ?? ''];
   if (!extension) throw new Error(`Unexpected image format: ${result.mimeType}`);
-  // A separate run directory keeps repeated experiments and source files intact.
   const runDirectory = path.join(outputDirectory, `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`);
   await mkdir(runDirectory, { recursive: true });
   const outputPath = path.join(runDirectory, `ai-replacement${extension}`);
@@ -71,7 +69,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     generateFakeFaces(input, output, model)
       .then(result => console.log(`Saved AI-edited image: ${result}`))
       .catch(error => {
-        // Avoid dumping SDK request objects, which can contain the photo or credentials.
         console.error('Image generation failed. Check the configuration and try again.');
         process.exitCode = 1;
       });

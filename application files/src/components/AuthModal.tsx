@@ -105,7 +105,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
           </div>
         )}
 
-        {/* Google SSO */}
         <button
           onClick={handleGoogle}
           disabled={loading}
@@ -141,7 +140,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
           </span>
         </div>
 
-        {/* Standard Email / Password Form */}
         <form onSubmit={handleSubmit} className="space-y-3">
           {mode === 'signup' && (
             <>

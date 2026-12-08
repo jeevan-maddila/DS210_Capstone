@@ -51,7 +51,6 @@ const MainApp: React.FC = () => {
     if (user && (isSuperAdmin || role === 'event_manager')) setPreviewEventId(eventId);
   };
 
-  // A public event URL never exposes portal navigation, even to signed-in staff.
   if (galleryToken) return <><div className="public-settings-bar"><ThemeToggle /></div><AttendeeGalleryPage token={galleryToken} /></>;
   if (checkInEventId) return <><div className="public-settings-bar"><ThemeToggle /></div><AttendeeCheckInPage eventId={checkInEventId} /></>;
 

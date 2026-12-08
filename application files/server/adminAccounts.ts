@@ -29,8 +29,6 @@ function photographerFields(event: FirebaseFirestore.DocumentData, uid: string, 
   return { assignedPhotographers: assigned, photographerEmails: [...new Set(emails)], photographerUids: [...new Set(uids)] };
 }
 
-// Only server-verified superusers can manage Auth accounts. The injected service
-// factory lets tests exercise the routes without contacting a real project.
 export function registerAdminAccountRoutes(
   app: Express, config: FirebaseAdminConfig, services: (config: FirebaseAdminConfig) => Services = getAdminServices
 ) {
@@ -155,7 +153,6 @@ export function registerAdminAccountRoutes(
       if (add || event.data()!.ownerUid !== uid) {
         transaction.update(userRef, { assignedEvents: add ? FieldValue.arrayUnion(eventId) : FieldValue.arrayRemove(eventId) });
       }
-      // Invalidate any pending emailed invitation for the same assignment.
       for (const invite of invites.docs) if (invite.data().status === 'pending') transaction.update(invite.ref, { status: 'revoked' });
     });
     res.json(await account(context, uid));
@@ -203,13 +200,10 @@ export function registerAdminAccountRoutes(
       if (!owned.empty) throw new AccountError(409, 'Transfer all owned events before deleting this account.');
       transaction.set(context.db.collection('users').doc(uid), { accountState: 'deleting' }, { merge: true });
     });
-    // Disable first: if cleanup fails, an administrator can retry without leaving
-    // the account able to sign in while its memberships are partially removed.
     await context.auth.updateUser(uid, { disabled: true });
     await context.auth.revokeRefreshTokens(uid);
     const email = normalizeEmail(target.email);
     const [allEvents, invitations] = await Promise.all([
-      // Include legacy events whose assignment arrays were never indexed.
       context.db.collection('events').get(),
       context.db.collection('photographerInvitations').where('normalizedEmail', '==', email).get()
     ]);

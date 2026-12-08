@@ -4,8 +4,6 @@ import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
 
-// Execute the actual route implementation with isolated Auth/Firestore/Express
-// doubles. No cloud project, account, email, or credential is used by these tests.
 const source = readFileSync(new URL('../server/adminAccounts.ts', import.meta.url), 'utf8');
 const js = stripTypeScriptTypes(source, { mode: 'transform' })
   .replace(/^import .*;\s*$/gm, '')

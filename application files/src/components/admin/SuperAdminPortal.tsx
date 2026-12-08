@@ -60,23 +60,19 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
   const [allPhotos, setAllPhotos] = useState<PhotoRecord[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
 
-  // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [photoEventFilter, setPhotoEventFilter] = useState<string>('all');
   const [photoStatusFilter, setPhotoStatusFilter] = useState<string>('all');
   const [userRoleFilter, setUserRoleFilter] = useState<string>('all');
   const [userEventFilter, setUserEventFilter] = useState<string>('all');
 
-  // Preview Modal
   const [previewPhoto, setPreviewPhoto] = useState<PhotoRecord | null>(null);
 
-  // Delete modal
   const [deleteModalEvent, setDeleteModalEvent] = useState<EventItem | null>(null);
   const [deleteModalPhoto, setDeleteModalPhoto] = useState<PhotoRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // Database initialization state
   const [initializingDb, setInitializingDb] = useState(false);
   const [initResult, setInitResult] = useState<{
     success: boolean;
@@ -110,7 +106,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
     loadData();
   }, []);
 
-  // Filtered Photos (Master photos table)
   const filteredPhotos = useMemo(() => {
     let result = allPhotos;
 
@@ -140,7 +135,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
     return result;
   }, [allPhotos, photoEventFilter, photoStatusFilter, searchQuery]);
 
-  // Filtered Users (Master users table)
   const filteredUsers = useMemo(() => {
     let result = allUsers || [];
 
@@ -168,7 +162,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
     return result;
   }, [allUsers, userRoleFilter, userEventFilter, searchQuery]);
 
-  // Filtered Events
   const filteredEvents = useMemo(() => {
     if (!searchQuery.trim()) return events || [];
     const q = searchQuery.toLowerCase().trim();
@@ -182,7 +175,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
     );
   }, [events, searchQuery]);
 
-  // Filtered Managers
   const filteredManagers = useMemo(() => {
     if (!searchQuery.trim()) return managers || [];
     const q = searchQuery.toLowerCase().trim();
@@ -195,7 +187,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
     );
   }, [managers, searchQuery]);
 
-  // Filtered Photographers
   const filteredPhotographers = useMemo(() => {
     if (!searchQuery.trim()) return photographers || [];
     const q = searchQuery.toLowerCase().trim();
@@ -297,7 +288,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20">
-      {/* Top Banner / Breadcrumb Header */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3">
@@ -352,7 +342,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        {/* Error Banner */}
         {error && (
           <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -368,9 +357,7 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
           </div>
         )}
 
-        {/* Global Platform KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {/* Total Photos Uploaded (Master Table) */}
           <div
             onClick={() => setActiveTab('photos')}
             className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition cursor-pointer"
@@ -392,7 +379,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </p>
           </div>
 
-          {/* Users Table */}
           <div
             onClick={() => setActiveTab('users')}
             className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition cursor-pointer"
@@ -414,7 +400,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </p>
           </div>
 
-          {/* Total Events */}
           <div
             onClick={() => setActiveTab('events')}
             className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition cursor-pointer"
@@ -435,9 +420,9 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </p>
           </div>
 
-          {/* Photo Marketing Consent Rate */}
-          <div
-            className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs"
+          <button type="button" onClick={() => { setActiveTab('events'); setSearchQuery(''); }}
+            title="Choose an event, then open Marketing Consent to filter and download photos"
+            className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs text-left hover:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -448,20 +433,17 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
               </div>
             </div>
             <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
-              {loading ? '—' : `${metrics?.photoConsentPercentage ?? 0}%`}
+              By event
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              {metrics?.photoConsentCount ?? 0} of {metrics?.totalAttendees ?? 0} consented
+              Choose an event to filter and download cleared marketing photos →
             </p>
-          </div>
+          </button>
         </div>
 
-        {/* Tab Controls & Search Bar */}
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden mb-6">
           <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
-            {/* Tab Navigation */}
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-full md:w-auto overflow-x-auto">
-              {/* Master Photos Tab */}
               <button
                 onClick={() => setActiveTab('photos')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
@@ -477,7 +459,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 </span>
               </button>
 
-              {/* Master Users Tab */}
               <button
                 onClick={() => setActiveTab('users')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
@@ -493,7 +474,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 </span>
               </button>
 
-              {/* Events Tab */}
               <button
                 onClick={() => setActiveTab('events')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
@@ -505,7 +485,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 Events ({events.length})
               </button>
 
-              {/* Event Managers Tab */}
               <button
                 onClick={() => setActiveTab('managers')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
@@ -517,7 +496,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 Managers ({managers.length})
               </button>
 
-              {/* Photographers Tab */}
               <button
                 onClick={() => setActiveTab('photographers')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
@@ -529,7 +507,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 Photographers ({photographers.length})
               </button>
 
-              {/* Database Schema & GCloud Sync */}
               <button
                 onClick={() => setActiveTab('database')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
@@ -543,7 +520,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
               </button>
             </div>
 
-            {/* Live Search Field */}
             {activeTab !== 'database' && (
               <div className="relative w-full md:w-72">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -558,15 +534,10 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             )}
           </div>
 
-          {/* ========================================================================= */}
-          {/* TAB 1: MASTER PHOTOS ROSTER (Top-level Photos Table with event_id column) */}
-          {/* ========================================================================= */}
           {activeTab === 'photos' && (
             <div>
-              {/* Photo Filter Toolbar */}
               <div className="p-4 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* Event Selector Filter */}
                   <div className="flex items-center gap-1.5">
                     <span className="font-medium text-slate-500">Filter by Event:</span>
                     <select
@@ -583,7 +554,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                     </select>
                   </div>
 
-                  {/* Status Filter */}
                   <div className="flex items-center gap-1.5">
                     <span className="font-medium text-slate-500">Status:</span>
                     <select
@@ -618,7 +588,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 </div>
               </div>
 
-              {/* Photo Table */}
               <div className="overflow-x-auto">
                 {loading ? (
                   <div className="p-12 text-center text-slate-400">
@@ -658,7 +627,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                     <tbody className="divide-y divide-slate-100">
                       {filteredPhotos.map((photo) => (
                         <tr key={photo.id} className="hover:bg-slate-50/70 transition">
-                          {/* Preview Thumbnail */}
                           <td className="py-3 px-4">
                             <div
                               onClick={() => setPreviewPhoto(photo)}
@@ -675,7 +643,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                             </div>
                           </td>
 
-                          {/* File Details */}
                           <td className="py-3 px-4">
                             <div className="font-medium text-slate-900 truncate max-w-[200px]" title={photo.fileName}>
                               {photo.fileName}
@@ -690,7 +657,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                             )}
                           </td>
 
-                          {/* Event ID Column */}
                           <td className="py-3 px-4">
                             <div className="font-medium text-indigo-700 flex items-center gap-1.5">
                               <span>{photo.eventName || 'Event ' + (photo.eventId || photo.event_id)}</span>
@@ -705,7 +671,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                             </button>
                           </td>
 
-                          {/* Uploader */}
                           <td className="py-3 px-4">
                             <div className="font-medium text-slate-900 truncate max-w-[150px]">
                               {photo.uploadedByEmail || 'Photographer'}
@@ -715,7 +680,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                             </div>
                           </td>
 
-                          {/* AI Processing Status */}
                           <td className="py-3 px-4">
                             <div className="flex flex-col gap-1 items-start">
                               <span
@@ -749,7 +713,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                             </div>
                           </td>
 
-                          {/* Upload Date */}
                           <td className="py-3 px-4 whitespace-nowrap text-slate-500 text-[11px]">
                             {photo.uploadedAt
                               ? new Date(photo.uploadedAt).toLocaleDateString(undefined, {
@@ -761,7 +724,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                               : '—'}
                           </td>
 
-                          {/* Actions */}
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
@@ -801,16 +763,10 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 2: MASTER USERS DIRECTORY (Independent Users Table) */}
-          {/* ========================================================================= */}
           {activeTab === 'users' && (
             <AccountManager events={events} onChanged={() => loadData(true)} />
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 3: ALL EVENTS */}
-          {/* ========================================================================= */}
           {activeTab === 'events' && (
             <div className="overflow-x-auto">
               {loading ? (
@@ -929,9 +885,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 4: EVENT MANAGERS BREAKDOWN */}
-          {/* ========================================================================= */}
           {activeTab === 'managers' && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
@@ -977,9 +930,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 5: PHOTOGRAPHERS BREAKDOWN */}
-          {/* ========================================================================= */}
           {activeTab === 'photographers' && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
@@ -1014,12 +964,8 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 7: DATABASE SCHEMA & GCLOUD SPECIFICATION (User's Exact Issue) */}
-          {/* ========================================================================= */}
           {activeTab === 'database' && (
             <div className="p-6">
-              {/* Informational Callout */}
               <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 mb-6">
                 <div className="flex items-start gap-3">
                   <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold flex-shrink-0 mt-0.5">
@@ -1033,7 +979,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 </div>
               </div>
 
-              {/* Action: Initialize & Materialize Database */}
               <div className="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-2xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
@@ -1084,7 +1029,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                   </div>
                 </div>
 
-                {/* Initialization Result Message */}
                 {initResult && (
                   <div className="mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
                     <div className="flex items-center gap-2 font-bold text-emerald-800 mb-1">
@@ -1105,14 +1049,12 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 )}
               </div>
 
-              {/* Collections Schema Blueprint Table */}
               <div className="rounded-2xl border border-slate-200 overflow-hidden">
                 <div className="p-4 bg-slate-50 border-b border-slate-200 font-bold text-xs text-slate-700 flex items-center justify-between">
                   <span>Firestore Blueprint & Schema Architecture</span>
 
                 </div>
                 <div className="divide-y divide-slate-100 text-xs">
-                  {/* /photos/{photoId} */}
                   <div className="p-4 bg-white hover:bg-slate-50/50 transition">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2">
@@ -1144,7 +1086,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                     </div>
                   </div>
 
-                  {/* /users/{userId} */}
                   <div className="p-4 bg-white hover:bg-slate-50/50 transition">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2">
@@ -1172,7 +1113,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                     </div>
                   </div>
 
-                  {/* /events/{eventId} */}
                   <div className="p-4 bg-white hover:bg-slate-50/50 transition">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2">
@@ -1202,7 +1142,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                     </div>
                   </div>
 
-                  {/* /attendees/{attendeeId} */}
                   <div className="p-4 bg-white hover:bg-slate-50/50 transition">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2">
@@ -1234,9 +1173,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* PHOTO PREVIEW MODAL */}
-      {/* ========================================================================= */}
       {previewPhoto && (
         <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
@@ -1270,7 +1206,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
             </div>
 
             <div className="p-6">
-              {/* Image Display */}
               <div className="relative rounded-2xl overflow-hidden bg-slate-950 aspect-video flex items-center justify-center mb-5">
                 <img
                   src={previewPhoto.clearedDownloadUrl || previewPhoto.downloadUrl}
@@ -1285,7 +1220,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 )}
               </div>
 
-              {/* Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-4">
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                   <span className="text-slate-400 block text-[10px] uppercase font-semibold">Event Name</span>
@@ -1313,7 +1247,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                 </div>
               </div>
 
-              {/* Action Buttons */}
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   onClick={() => setPreviewPhoto(null)}
@@ -1337,9 +1270,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* DELETE PHOTO MODAL */}
-      {/* ========================================================================= */}
       {deleteModalPhoto && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
@@ -1379,9 +1309,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* DELETE EVENT MODAL */}
-      {/* ========================================================================= */}
       {deleteModalEvent && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
@@ -1421,9 +1348,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* RESET DEMO & WIPE DATABASE MODAL */}
-      {/* ========================================================================= */}
       {showResetConfirmModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">

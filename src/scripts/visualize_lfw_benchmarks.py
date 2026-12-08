@@ -67,7 +67,7 @@ def main():
     ax = axes[1, 0]
     for i, row in enumerate(rows):
         for delta, key, marker, color in [(-.12, "fn", "o", "#be123c"), (.12, "fp", "s", "#7c3aed")]:
-            # symlog admits the original zero without substituting a fake count.
+            # Use symlog to include zero counts.
             value = row[key]
             ax.scatter(i + delta, value, marker=marker, color=color, s=65,
                        label=("False rejects" if key == "fn" else "False accepts") if i == 0 else None)

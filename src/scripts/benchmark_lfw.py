@@ -42,7 +42,7 @@ def load_lfw(path):
     if not all(type(label) is bool for label in labels):
         raise ValueError("Expected boolean pair labels")
     labels = np.asarray(labels, dtype=bool)
-    # Expected standard View-2 block structure, not proof of official identities.
+    # Validate the View-2 block structure.
     if any(labels[start:start + 600].sum() != 300 for start in range(0, 6000, 600)):
         raise ValueError("Expected 300 positive and 300 negative pairs in each fold")
     return images, labels
@@ -166,7 +166,7 @@ def main():
         parser.error("Output already contains a run; use a new output directory")
     images, labels = load_lfw(args.data)
     if args.smoke:
-        # Balanced sample from the first fold. No accuracy claims for this subset.
+        # Sample both classes from the first fold.
         ids = np.r_[np.flatnonzero(labels[:600])[:50], np.flatnonzero(~labels[:600])[:50]]
         images = [images[2 * i + side] for i in ids for side in (0, 1)]
         labels = labels[ids]

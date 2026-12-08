@@ -70,7 +70,7 @@ def main():
         for reason in sorted({r['reason'] for r in missed}):
             counts.append(dict(size=size,reason=reason,count=sum(r['size']==size and r['reason']==reason for r in missed)))
     write_csv(output/'failure_categories.csv',counts)
-    # Concrete examples chosen from holdout errors, not used for a new configuration choice.
+    # Select holdout-error examples for visualization.
     filtered=[r for r in missed if r['size']==1280 and r['reason']=='confidence_filtered'
               and r['candidate_score']>=.35 and diagnose(rows[1024][r['key']],r['gt_index'],.35)[0]=='detected']
     group_filtered=[r for r in filtered if r['key'].startswith('12--Group/') and r['face_height']<=200]

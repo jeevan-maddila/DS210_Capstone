@@ -1,9 +1,4 @@
-"""Shared helpers for Task 1 and Task 2.
-
-Deploy this file alongside each task's main.py. The recognition and detector weights
-are downloaded from the explicit fal/AuraFace-v1 Hugging Face repository; there are
-NO fake embedding, Haar-cascade or unaligned-crop fallbacks.
-"""
+"""Match attendee faces and redact event photos with AuraFace."""
 from __future__ import annotations
 
 import base64
@@ -42,7 +37,7 @@ def storage_bucket():
 
 
 def unit_vector(candidate):
-    """Accept only genuine, finite, approximately normalized 512-D embeddings."""
+    """Validate finite, approximately normalized 512-dimensional embeddings."""
     if candidate is None:
         return None
     try:
@@ -91,10 +86,7 @@ class FaceEngine:
         LOG.info("AuraFace loaded: detector + glintr100 recognition; det_size=%d", det_size)
 
     def detect(self, bgr_image):
-        """List of {'bbox': (x1,y1,x2,y2), 'embedding': ndarray | None}.
-
-        No detection does NOT establish that a photograph contains no people.
-        """
+        """Return detected bounding boxes and optional face embeddings."""
         if bgr_image is None or bgr_image.ndim != 3 or bgr_image.shape[2] != 3:
             raise ValueError("Expected a BGR color image")
         faces = self.app.get(bgr_image, max_num=0)
@@ -120,11 +112,7 @@ def _limit_size(payload: bytes) -> bytes:
 
 
 def download_image(bucket, source: str | None) -> bytes:
-    """Download from exact GCS path, gs://, Firebase Storage URL or HTTPS URL.
-
-    Known Firebase URLs are resolved through the authenticated GCS client, avoiding
-    missing download-token errors. No speculative or cross-event path rewrites.
-    """
+    """Read an image from a Storage path or URL."""
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Missing image source")
     if source.startswith("data:image/"):
@@ -186,7 +174,7 @@ def read_from_sources(bucket, *sources):
 
 
 def update_existing(db, refs, changes):
-    """Atomically update existing mirrors only. Never create ghost attendee/photo docs."""
+    """Update existing documents atomically."""
     unique = {ref.path: ref for ref in refs}
     if not unique:
         raise RuntimeError("No Firestore references to update")
@@ -197,11 +185,7 @@ def update_existing(db, refs, changes):
 
 
 def blur_face(image, bbox):
-    """Redact a face inside an elliptical OpenCV mask, leaving surroundings unchanged.
-
-    Uses only OpenCV's resize, GaussianBlur, ellipse and copyTo functions.
-    Bounding boxes come from the existing face detector; no segmentation model needed.
-    """
+    """Pixelate and blur an elliptical face region."""
     height, width = image.shape[:2]
     x1, y1, x2, y2 = (int(v) for v in bbox)
     x1, y1 = max(0, x1), max(0, y1)
@@ -253,7 +237,6 @@ def upload_cleared_image(bucket, storage_path: str, bgr_image):
     return url
 
 
-# ---- Cloud Run TASK2 entrypoint ----
 
 import argparse
 from datetime import datetime, timezone
@@ -267,7 +250,7 @@ from google.cloud import firestore
 
 
 LOG = logging.getLogger("task2")
-# These are starting configuration values, NOT a validated confidence/accuracy claim.
+# Default matching thresholds; calibrate against representative event data.
 MATCH_THRESHOLD = float(os.getenv("FACE_COSINE_THRESHOLD", "0.55"))
 MATCH_MARGIN = float(os.getenv("FACE_MIN_MARGIN", "0.05"))
 
@@ -336,7 +319,7 @@ def collect_photos(db, event_id, photo_id, limit, scan_limit=100, force=False, g
 
 
 def load_attendees(db, event_id, max_per_source=500):
-    """One authoritative root attendee roster; fail closed on incomplete data."""
+    """Load the root attendee roster; reject incomplete results."""
     query = db.collection("attendees").where("eventId", "==", event_id)
     snapshots = list(query.limit(max_per_source + 1).stream())
     if len(snapshots) > max_per_source:
@@ -380,10 +363,7 @@ def load_attendees(db, event_id, max_per_source=500):
 
 
 def match_face(embedding, attendees):
-    """Return (consenting attendee ID or None, diagnostic reason, best similarity).
-
-    This does not lower thresholds or weaken the privacy check.
-    """
+    """Return the consenting attendee ID, match reason, and best similarity."""
     if embedding is None:
         return None, "face_embedding_unavailable", None
     if not attendees:
@@ -404,7 +384,7 @@ def match_face(embedding, attendees):
 
 
 def thumbnail_focus(faces, image_width, image_height):
-    """Normalized center of the detected face group; no identity data or boxes stored."""
+    """Return normalized face-group coordinates and image dimensions."""
     if image_width <= 0 or image_height <= 0:
         return None
     boxes = []
@@ -436,7 +416,7 @@ def process_photo(db, bucket, engine, row, cache, max_attendees_per_source=500):
             cache[event_id] = load_attendees(db, event_id, max_per_source=max_attendees_per_source)
         image = read_from_sources(bucket, *row["sources"])
         faces = engine.detect(image)
-        # Empty detection is NOT proof that a crowded/photo of people is safe.
+        # Require review when no faces are detected.
         if not faces:
             raise RuntimeError("Detector found no faces; human review required before publication")
 
@@ -459,8 +439,7 @@ def process_photo(db, bucket, engine, row, cache, max_attendees_per_source=500):
                 matched_ids.add(consenting_id)
 
         cleared_path = f"events/{event_id}/photos/cleared/{photo_id}.jpg"
-        # If uploading fails, DO NOT replace the output with original bytes,
-        # a data URL in Firestore, or a misleading "processed" state.
+        # Publish the processed state only after the cleared image uploads.
         cleared_url = upload_cleared_image(bucket, cleared_path, cleared)
         update_existing(db, row["docs"], {
             "status": "processed",

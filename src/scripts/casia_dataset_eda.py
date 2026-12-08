@@ -16,7 +16,6 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-#Got these values from chatgpt to help fix some errors of not every imaging matching with the label in chronological order.
 _RECORD_MAGIC = 0xCED7230A
 _IR_HEADER = struct.Struct("<IfQQ")
 
@@ -103,8 +102,6 @@ def _find_offsets(index_path: Path, record_ids: Iterable[int]) -> dict[int, int]
         raise KeyError(f"Record IDs not found in index: {preview}")
     return offsets
 
-
-#Get general info from docs, but had chatGPT help me with getting the exact syntax.
 def read_image(record_file, offset: int) -> tuple[Image.Image, int]:
     record_file.seek(offset)
     record_header = record_file.read(8)
@@ -136,7 +133,6 @@ def read_image(record_file, offset: int) -> tuple[Image.Image, int]:
     image = Image.open(io.BytesIO(payload[image_start:])).convert("RGB")
     return image, label
 
-#Get general info from docs, but had chatGPT help me with getting the exact syntax.
 def show_class_samples(
     root: str | Path,
     metadata: pd.DataFrame | None = None,
